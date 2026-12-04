@@ -366,11 +366,6 @@
   color: var(--muted);
 }
 
-.login-notice {
-  display: inline-block;
-  margin-top: 12px;
-}
-
 .login-panel .login-form {
   gap: 14px;
   margin-top: 20px;

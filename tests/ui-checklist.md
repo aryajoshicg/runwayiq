@@ -5,7 +5,7 @@ Run this manual check on `index.html` and `login.html` at both **1280px** (deskt
 ## General & Console
 
 - [ ] Open `index.html`: zero console errors or warnings.
-- [ ] Open `login.html`: displays `Demo mode · not secure`, explanation copy, and a working link to the sign-in screen on `index.html`.
+- [ ] Open `login.html`: displays the explanation copy, and a working link to the sign-in screen on `index.html`.
 - [ ] No horizontal page overflow at 1280px or 390px (except horizontal scroll inside `.strategy-table-wrap`).
 
 ## Observer (Default / Guest)
