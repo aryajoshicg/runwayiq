@@ -1,6 +1,6 @@
-# Stage 0 Decisions
+# RunwayIQ Decisions
 
-## Scope
+## Stage 0 scope
 
 - Build only Stage 0 in `/home/pal/Workspace/hack/runwayiq`.
 - Keep the implementation static: HTML + CSS only.
@@ -16,4 +16,12 @@
 ## Course-alignment decisions
 
 - Used semantic HTML, linking, external CSS, selectors, box model, margin/padding, display, flex, rounded card corners, navbar patterns, and media queries as demonstrated in permitted course lessons.
-- Checked JS lessons 00-07; avoided JS because the required Stage 0 behavior can be handled by static HTML/CSS and a plain page link.
+- Stage 0 remains static: its required behavior is handled by HTML/CSS and a plain page link.
+
+## Stage 1 scope and implementation
+
+- Add a deterministic scheduling model in plain JavaScript, limited to constructs taught in JavaScript lessons 00–07. Load scripts in command-line order with Node stdin; do not add modules, TypeScript, external APIs, dependencies, or build tooling.
+- Keep baseline and generated traffic synthetic and repeatable. Scenario values such as fuel and request times are demonstration inputs, not operational measurements.
+- Preserve an existing runway slot exactly as given. Round new slot starts up to a whole minute, enforce configured wake gaps and durations, and use a priority tier before strategy-specific ordering.
+- Model fuel reserves as 45 minutes for Light and 30 minutes for other wake classes. When a landing can no longer be scheduled at/above reserve, divert only if the alternate remains reachable with reserve; otherwise surface MAYDAY FUEL and schedule it as an emergency case when a slot is available.
+- Treat Stage 1 as a teaching and comparison model, not software for real runway operations.

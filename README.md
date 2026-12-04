@@ -1,6 +1,6 @@
-# RunwayIQ - Stage 0
+# RunwayIQ - Stage 0 and Stage 1
 
-Stage 0 is a lean, static Flow Board and demo sign-in shell for RunwayIQ. It uses only taught HTML and CSS techniques, with no frameworks, dependencies, build tools, or external assets.
+Stage 0 is a lean, static Flow Board and demo sign-in shell. Stage 1 adds a deterministic runway scheduling engine that runs in Node from the terminal. Both stages use only constructs from the listed course lessons; there are no frameworks, dependencies, or build tools.
 
 ## How to open
 
@@ -10,6 +10,16 @@ Stage 0 is a lean, static Flow Board and demo sign-in shell for RunwayIQ. It use
 4. You can also click **Sign In** / **Flow Board** links in the header to move between pages.
 
 No build step is required.
+
+## Stage 1: run the terminal demo
+
+From the project root, run this command with Node installed:
+
+```sh
+cat engine/config.js engine/utils.js engine/fuel.js engine/priority.js engine/scheduler.js engine/comparator.js engine/traffic.js engine/baseline.js tests/stage1-demo.js | node
+```
+
+The demo prints the baseline schedule, fuel evaluations at 14:00, and a comparison of the ordinary baseline under the three strategies. It uses a fixed fixture, so rerunning it produces the same demo inputs. The engine also includes seeded traffic generation. The `tests/` folder contains separate test scripts; this README does not report test results.
 
 ## What is included
 
@@ -31,6 +41,9 @@ No build step is required.
 - `README.md` - This file. Explains how to open, file responsibilities, and course references.
 - `docs/decisions.md` - Short Stage 0 decisions and scope notes.
 - `docs/demo-script.md` - Simple presentation/demo script skeleton.
+- `docs/engine-walkthrough.md` - Stage 1 rule explanation and worked examples.
+- `engine/` - Stage 1 plain JavaScript configuration, scheduling, fuel, priority, traffic, and baseline files.
+- `tests/stage1-demo.js` - Terminal presentation demo; `tests/stage1.test.js` and `tests/edge-cases.js` are separate test scripts.
 
 ## Exact palette
 
@@ -45,6 +58,8 @@ No build step is required.
 - Muted: `#94A3B8`
 
 ## Relevant course references
+
+Stage 0 HTML/CSS lesson references:
 
 HTML lesson references:
 
@@ -64,10 +79,10 @@ CSS lesson references:
 - [26.CSS_Media_queries/01.CSS_Media_queries.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/26.CSS_Media_queries/01.CSS_Media_queries.md) - responsive behavior for small screens.
 - [32.CSS_Flex/01.CSS_Flex.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/32.CSS_Flex/01.CSS_Flex.md) - flex layout for the header and board cards.
 
-JavaScript reference scope checked (lessons 00-07 only; not required for Stage 0):
+Stage 1 JavaScript reference scope (lessons 00-07 only):
 
 - [00.Introduction_to_JavaScript.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/00.Introduction_to_JavaScript/Introduction_to_JavaScript.md)
 - [01.Variables_And_Data_Types.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/01.Variables_And_Data_Types/Variables_And_Data_Types.md)
 - [05.functions_and_scope/01.functions.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/05.functions_and_scope/01.functions.md)
 
-Stage 0 keeps behavior static; no JS file was needed.
+Stage 0 remains static; Stage 1 JavaScript is limited to the listed lessons 00-07. The Stage 1 engine uses plain scripts loaded in command-line order rather than modules or external APIs.
