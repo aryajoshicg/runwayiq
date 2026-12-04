@@ -152,6 +152,190 @@ RunwayIQ.renderCurrentBoard = function renderCurrentBoard() {
   RunwayIQ.renderBoardState(state);
 };
 
+RunwayIQ.setBoardSectionVisible = function setBoardSectionVisible(selector, visible) {
+  var element = document.querySelector(selector);
+  if (element === null) return;
+  if (visible) element.classList.remove("is-hidden");
+  else element.classList.add("is-hidden");
+};
+
+RunwayIQ.renderPilotSummary = function renderPilotSummary(session) {
+  var flightNode = document.querySelector("#pilot-flight");
+  var slotNode = document.querySelector("#pilot-slot");
+  var statusNode = document.querySelector("#pilot-status");
+  var flight = RunwayIQ.findFlightById(RunwayIQ.BOARD_FLIGHTS, session.flightId);
+  var slot = null;
+  var currentFuel;
+  var projectedFuel;
+  var phase;
+  var i;
+
+  for (i = 0; i < RunwayIQ.BOARD_SCHEDULE.schedule.length; i++) {
+    if (RunwayIQ.BOARD_SCHEDULE.schedule[i].id === session.flightId) {
+      slot = RunwayIQ.BOARD_SCHEDULE.schedule[i];
+    }
+  }
+  if (flight === null || slot === null) {
+    if (flightNode !== null) flightNode.textContent = "Assigned flight unavailable";
+    if (slotNode !== null) slotNode.textContent = "No slot is available";
+    if (statusNode !== null) statusNode.textContent = "No current status";
+    return;
+  }
+
+  currentFuel = RunwayIQ.getFuelAtSimTime(flight, RunwayIQ.BOARD_SIM_TIME);
+  projectedFuel = RunwayIQ.getProjectedFuelAtStart(flight, RunwayIQ.BOARD_SCHEDULE.simTimeSec, slot.startSec);
+  if (flightNode !== null) flightNode.textContent = flight.id;
+  if (slotNode !== null) {
+    slotNode.textContent = flight.operation + " · " + flight.wake + " · " +
+      RunwayIQ.secondsToHM(slot.startSec) + "–" + RunwayIQ.secondsToHM(slot.endSec);
+  }
+  if (statusNode !== null) {
+    if (RunwayIQ.BOARD_SIM_TIME >= slot.endSec) phase = "Slot completed";
+    else if (RunwayIQ.BOARD_SIM_TIME >= slot.startSec) phase = "Slot in progress";
+    else phase = "Awaiting slot";
+    if (phase === "Slot completed") {
+      statusNode.textContent = "Slot completed · " + RunwayIQ.getFuelStatus(flight, projectedFuel) + " at booked start";
+    } else {
+      statusNode.textContent = phase + " · " + RunwayIQ.getFuelStatus(flight, currentFuel) + " now · " +
+        RunwayIQ.formatBoardDuration(currentFuel) + " · reserve " + RunwayIQ.getReserveMinutes(flight.wake) +
+        " min · " + RunwayIQ.getFuelStatus(flight, projectedFuel) + " at booked start";
+    }
+  }
+};
+
+RunwayIQ.renderAuditPanel = function renderAuditPanel() {
+  var list = document.querySelector("#audit-list");
+  var entries = RunwayIQ.getDemoAuditLog();
+  var item;
+  var i;
+  if (list === null) return;
+  list.textContent = "";
+  if (entries.length === 0) {
+    item = document.createElement("li");
+    item.classList.add("empty-state");
+    item.textContent = "No actions have been recorded in this session.";
+    list.appendChild(item);
+    return;
+  }
+  for (i = 0; i < entries.length; i++) {
+    item = document.createElement("li");
+    item.textContent = entries[i].userId + " · " + entries[i].role + " · " +
+      RunwayIQ.secondsToClock(entries[i].simTimeSec) + " SIM · " + entries[i].action;
+    list.appendChild(item);
+  }
+};
+
+RunwayIQ.renderRoleInterface = function renderRoleInterface() {
+  var session = RunwayIQ.getDemoSession();
+  var userNode = document.querySelector("#role-user");
+  var roleNode = document.querySelector("#role-name");
+  var messageNode = document.querySelector("#role-message");
+  var signOut = document.querySelector("#logout-button");
+  var roleButtons = [
+    { selector: "#sign-in-observer", role: "Observer" },
+    { selector: "#sign-in-pilot", role: "Pilot" },
+    { selector: "#sign-in-atco", role: "ATCO" },
+    { selector: "#sign-in-supervisor", role: "Supervisor" },
+    { selector: "#sign-in-admin", role: "Admin" }
+  ];
+  var i;
+  var button;
+  var canViewPilot;
+
+  RunwayIQ.setBoardSectionVisible("#audit-panel", false);
+  if (session === null) {
+    if (userNode !== null) userNode.textContent = "Guest";
+    if (roleNode !== null) roleNode.textContent = "Observer · read-only";
+    if (messageNode !== null) messageNode.textContent = "Signed out. Viewing the board as a read-only observer.";
+    if (signOut !== null) signOut.classList.add("is-hidden");
+    RunwayIQ.setBoardSectionVisible("#board-dashboard", true);
+    RunwayIQ.setBoardSectionVisible("#pilot-summary", false);
+    RunwayIQ.setBoardSectionVisible("#sim-step", false);
+  } else {
+    if (userNode !== null) userNode.textContent = session.displayName;
+    if (roleNode !== null) roleNode.textContent = session.role;
+    if (messageNode !== null) messageNode.textContent = "Signed in for this page session. Demo permissions only.";
+    if (signOut !== null) signOut.classList.remove("is-hidden");
+    canViewPilot = RunwayIQ.canRole(session.role, "viewOwnFlight", session.flightId, session.userId);
+    if (canViewPilot) {
+      RunwayIQ.setBoardSectionVisible("#board-dashboard", false);
+      RunwayIQ.setBoardSectionVisible("#pilot-summary", true);
+      RunwayIQ.renderPilotSummary(session);
+    } else {
+      RunwayIQ.setBoardSectionVisible("#board-dashboard", RunwayIQ.canRole(session.role, "viewBoard"));
+      RunwayIQ.setBoardSectionVisible("#pilot-summary", false);
+    }
+    RunwayIQ.setBoardSectionVisible("#sim-step", RunwayIQ.canRole(session.role, "advanceSimulation"));
+    if (RunwayIQ.canRole(session.role, "audit")) {
+      RunwayIQ.setBoardSectionVisible("#audit-panel", true);
+      RunwayIQ.renderAuditPanel();
+    }
+  }
+
+  for (i = 0; i < roleButtons.length; i++) {
+    button = document.querySelector(roleButtons[i].selector);
+    if (button !== null) {
+      button.classList.remove("is-active");
+      if (session !== null && session.role === roleButtons[i].role) button.classList.add("is-active");
+    }
+  }
+};
+
+RunwayIQ.bindDemoRoleButton = function bindDemoRoleButton(selector, userId) {
+  var button = document.querySelector(selector);
+  if (button === null) return;
+  button.addEventListener("click", function () {
+    var previous = RunwayIQ.getDemoSession();
+    var next = RunwayIQ.startDemoSession(userId);
+    if (next === null) {
+      RunwayIQ.boardMessage("This demo role is not available.");
+      return;
+    }
+    if (previous === null) {
+      RunwayIQ.recordDemoAudit(next.userId, next.role, RunwayIQ.BOARD_SIM_TIME, "sign in");
+    } else if (previous.userId !== next.userId || previous.role !== next.role) {
+      RunwayIQ.recordDemoAudit(previous.userId, previous.role, RunwayIQ.BOARD_SIM_TIME, "role switch");
+      RunwayIQ.recordDemoAudit(next.userId, next.role, RunwayIQ.BOARD_SIM_TIME, "sign in");
+    }
+    RunwayIQ.renderRoleInterface();
+  });
+};
+
+RunwayIQ.handleDemoSignOut = function handleDemoSignOut() {
+  var button = document.querySelector("#logout-button");
+  if (button === null) return;
+  button.addEventListener("click", function () {
+    var session = RunwayIQ.getDemoSession();
+    if (session !== null) {
+      RunwayIQ.recordDemoAudit(session.userId, session.role, RunwayIQ.BOARD_SIM_TIME, "sign out");
+      RunwayIQ.endDemoSession();
+    }
+    RunwayIQ.renderRoleInterface();
+  });
+};
+
+RunwayIQ.handleDemoSimulationStep = function handleDemoSimulationStep(button) {
+  if (button === null) return;
+  button.addEventListener("click", function () {
+    var session = RunwayIQ.getDemoSession();
+    var previousSimTime = RunwayIQ.BOARD_SIM_TIME;
+    if (session === null || !RunwayIQ.canRole(session.role, "advanceSimulation")) {
+      RunwayIQ.boardMessage("Sign in as Supervisor or Admin to advance SIM.");
+      return;
+    }
+    RunwayIQ.BOARD_SIM_TIME += 1;
+    try {
+      RunwayIQ.renderCurrentBoard();
+    } catch (error) {
+      RunwayIQ.BOARD_SIM_TIME = previousSimTime;
+      RunwayIQ.boardMessage("Dashboard could not update: " + (error.message || error));
+      return;
+    }
+    RunwayIQ.recordDemoAudit(session.userId, session.role, RunwayIQ.BOARD_SIM_TIME, "SIM step");
+    RunwayIQ.renderRoleInterface();
+  });
+};
+
 RunwayIQ.initializeBoard = function initializeBoard() {
   var stepButton = document.querySelector("#sim-step");
   RunwayIQ.BOARD_SIM_TIME = RunwayIQ.BASELINE.simTimeSec;
@@ -163,18 +347,16 @@ RunwayIQ.initializeBoard = function initializeBoard() {
       strategy: "RUNWAYIQ"
     });
     RunwayIQ.renderCurrentBoard();
+    RunwayIQ.bindDemoRoleButton("#sign-in-observer", "observer");
+    RunwayIQ.bindDemoRoleButton("#sign-in-pilot", "pilot.6E442");
+    RunwayIQ.bindDemoRoleButton("#sign-in-atco", "atco");
+    RunwayIQ.bindDemoRoleButton("#sign-in-supervisor", "supervisor");
+    RunwayIQ.bindDemoRoleButton("#sign-in-admin", "admin");
+    RunwayIQ.handleDemoSignOut();
+    RunwayIQ.handleDemoSimulationStep(stepButton);
+    RunwayIQ.renderRoleInterface();
   } catch (error) {
     RunwayIQ.boardMessage("Dashboard could not load: " + (error.message || error));
-  }
-  if (stepButton !== null) {
-    stepButton.addEventListener("click", function () {
-      RunwayIQ.BOARD_SIM_TIME += 1;
-      try {
-        RunwayIQ.renderCurrentBoard();
-      } catch (error) {
-        RunwayIQ.boardMessage("Dashboard could not update: " + (error.message || error));
-      }
-    });
   }
 };
 

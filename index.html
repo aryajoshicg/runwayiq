@@ -15,105 +15,160 @@
     <nav class="site-nav" aria-label="Main navigation">
       <ul>
         <li><a href="index.html" class="active-link" aria-current="page">Flow Board</a></li>
-        <li><a href="login.html">Sign In</a></li>
+        <li><a href="#role-picker">Sign In</a></li>
       </ul>
     </nav>
+    <div class="role-account" aria-label="Current demo user">
+      <p>Viewing as <strong id="role-user">Guest</strong> <span class="role-account-separator">·</span> <span id="role-name">Observer · read-only</span></p>
+      <button id="logout-button" class="logout-button is-hidden" type="button">Log out</button>
+    </div>
   </header>
 
   <main class="page-main board-main">
-    <section class="board-heading" aria-labelledby="page-title">
-      <div>
-        <p class="eyebrow">Runway 09 / 27 <span class="eyebrow-divider">/</span> Simulation</p>
-        <h1 id="page-title">Flow Board</h1>
-        <p class="board-intro">Arrival and departure sequence at a glance.</p>
-      </div>
-      <div class="sim-controls">
-        <div class="sim-clock">
-          <span class="sim-label">Sim time</span>
-          <time id="sim-time" class="flight-code" aria-live="polite">--:--:--</time>
+    <section class="role-picker" id="role-picker" aria-labelledby="role-picker-title">
+      <div class="role-picker-heading">
+        <div>
+          <p class="eyebrow">Demo access</p>
+          <h2 id="role-picker-title">Choose a role</h2>
+          <p class="role-picker-copy">Choose a role to open its limited demo view.</p>
         </div>
-        <button id="sim-step" class="step-button" type="button" aria-label="Advance simulation by one second">
-          <span aria-hidden="true">+</span> 1 sim second
-        </button>
+        <a class="role-info-link" href="login.html">About demo sign-in</a>
       </div>
+      <p class="role-access-notice">Demo mode · not secure. No credentials required.</p>
+      <div class="role-options" aria-label="Demo roles">
+        <button id="sign-in-observer" class="role-button" type="button">Observer <span>Read-only</span></button>
+        <button id="sign-in-pilot" class="role-button" type="button">Pilot <span>pilot.6E442</span></button>
+        <button id="sign-in-atco" class="role-button" type="button">ATCO <span>Controller</span></button>
+        <button id="sign-in-supervisor" class="role-button" type="button">Supervisor <span>Step simulation</span></button>
+        <button id="sign-in-admin" class="role-button" type="button">Admin <span>Audit view</span></button>
+      </div>
+      <p class="role-message" id="role-message" role="status" aria-live="polite">Read-only Observer demo session.</p>
     </section>
 
-    <section class="kpi-row" aria-label="Queue summary">
-      <article class="kpi-card">
-        <p class="kpi-label">Queue</p>
-        <p class="kpi-value"><span id="kpi-queue">—</span><span class="kpi-unit">flights</span></p>
-      </article>
-      <article class="kpi-card">
-        <p class="kpi-label">Average wait</p>
-        <p class="kpi-value"><span id="kpi-average">—</span></p>
-      </article>
-      <article class="kpi-card">
-        <p class="kpi-label">Longest wait</p>
-        <p class="kpi-value"><span id="kpi-maximum">—</span></p>
-      </article>
-      <article class="kpi-card kpi-alert-card">
-        <p class="kpi-label">Active alerts</p>
-        <p class="kpi-value"><span id="kpi-alerts">—</span><span class="kpi-unit">items</span></p>
-      </article>
-    </section>
-
-    <section class="board-layout" aria-label="Runway queues and current slot">
-      <article class="ops-card queue-card" aria-labelledby="arrival-title">
-        <header class="ops-card-header">
-          <div>
-            <p class="section-index">Arrivals</p>
-            <h2 id="arrival-title">Landing queue</h2>
-          </div>
-          <span class="queue-count" id="arrival-count">—</span>
-        </header>
-        <ol class="flight-list" id="arrival-queue" aria-label="Landing queue">
-          <li class="empty-state">Loading simulation snapshot…</li>
-        </ol>
-      </article>
-
-      <article class="ops-card runway-card" aria-labelledby="runway-title">
-        <header class="ops-card-header">
-          <div>
-            <p class="section-index">Runway 09 / 27</p>
-            <h2 id="runway-title">Runway sequence</h2>
-          </div>
-          <span id="runway-state" class="runway-state status-warn">Loading</span>
-        </header>
-        <div class="runway-body">
-          <div class="runway-strip" aria-label="Runway 09 to 27" role="img">
-            <span>09</span><span class="runway-centerline" aria-hidden="true"></span><span>27</span>
-          </div>
-          <div class="runway-now">
-            <p class="slot-label">Current slot</p>
-            <p class="runway-flight flight-code" id="runway-flight">—</p>
-            <p class="runway-slot flight-code" id="runway-slot">--:-- – --:--</p>
-            <p class="countdown-line"><span class="countdown-dot" aria-hidden="true"></span><span id="runway-countdown">Waiting for snapshot</span></p>
-          </div>
-          <div class="runway-next-block">
-            <p class="slot-label">Next up</p>
-            <p class="runway-next" id="runway-next">Waiting for sequence</p>
-          </div>
+    <section class="pilot-summary role-panel is-hidden" id="pilot-summary" aria-labelledby="pilot-title">
+      <header class="role-panel-heading">
+        <div>
+          <p class="section-index">Pilot view</p>
+          <h2 id="pilot-title">Your flight</h2>
         </div>
-      </article>
-
-      <article class="ops-card queue-card" aria-labelledby="departure-title">
-        <header class="ops-card-header">
-          <div>
-            <p class="section-index">Departures</p>
-            <h2 id="departure-title">Takeoff queue</h2>
-          </div>
-          <span class="queue-count" id="departure-count">—</span>
-        </header>
-        <ol class="flight-list" id="departure-queue" aria-label="Takeoff queue">
-          <li class="empty-state">Loading simulation snapshot…</li>
-        </ol>
-      </article>
+        <span class="role-panel-tag">Assigned aircraft</span>
+      </header>
+      <dl class="pilot-flight-details">
+        <div><dt>Flight</dt><dd class="flight-code" id="pilot-flight">—</dd></div>
+        <div><dt>Runway slot</dt><dd class="flight-code" id="pilot-slot">—</dd></div>
+        <div><dt>Status</dt><dd id="pilot-status">—</dd></div>
+      </dl>
     </section>
 
-    <p class="board-message" id="board-message" role="status" aria-live="polite">Loading the deterministic Stage 2 snapshot.</p>
-    <footer class="board-footer">
-      <span>Simulation data <span class="footer-separator">/</span> Not live operations</span>
-    </footer>
+    <section class="audit-panel role-panel is-hidden" id="audit-panel" aria-labelledby="audit-title">
+      <header class="role-panel-heading">
+        <div>
+          <p class="section-index">Admin view</p>
+          <h2 id="audit-title">Session audit</h2>
+        </div>
+        <span class="role-panel-tag">Simulation time</span>
+      </header>
+      <p class="audit-note">Actions are recorded with simulated time for this page session.</p>
+      <ul class="audit-list" id="audit-list">
+        <li class="empty-state">No actions recorded in this session.</li>
+      </ul>
+    </section>
+
+    <div id="board-dashboard">
+      <section class="board-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">Runway 09 / 27 <span class="eyebrow-divider">/</span> Simulation</p>
+          <h1 id="page-title">Flow Board</h1>
+          <p class="board-intro">Arrival and departure sequence at a glance.</p>
+        </div>
+        <div class="sim-controls">
+          <div class="sim-clock">
+            <span class="sim-label">Sim time</span>
+            <time id="sim-time" class="flight-code" aria-live="polite">--:--:--</time>
+          </div>
+        <button id="sim-step" class="step-button is-hidden" type="button" aria-label="Advance simulation by one second">
+            <span aria-hidden="true">+</span> 1 sim second
+          </button>
+        </div>
+      </section>
+
+      <section class="kpi-row" aria-label="Queue summary">
+        <article class="kpi-card">
+          <p class="kpi-label">Queue</p>
+          <p class="kpi-value"><span id="kpi-queue">—</span><span class="kpi-unit">flights</span></p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Average wait</p>
+          <p class="kpi-value"><span id="kpi-average">—</span></p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Longest wait</p>
+          <p class="kpi-value"><span id="kpi-maximum">—</span></p>
+        </article>
+        <article class="kpi-card kpi-alert-card">
+          <p class="kpi-label">Active alerts</p>
+          <p class="kpi-value"><span id="kpi-alerts">—</span><span class="kpi-unit">items</span></p>
+        </article>
+      </section>
+
+      <section class="board-layout" aria-label="Runway queues and current slot">
+        <article class="ops-card queue-card" aria-labelledby="arrival-title">
+          <header class="ops-card-header">
+            <div>
+              <p class="section-index">Arrivals</p>
+              <h2 id="arrival-title">Landing queue</h2>
+            </div>
+            <span class="queue-count" id="arrival-count">—</span>
+          </header>
+          <ol class="flight-list" id="arrival-queue" aria-label="Landing queue">
+            <li class="empty-state">Loading simulation snapshot…</li>
+          </ol>
+        </article>
+
+        <article class="ops-card runway-card" aria-labelledby="runway-title">
+          <header class="ops-card-header">
+            <div>
+              <p class="section-index">Runway 09 / 27</p>
+              <h2 id="runway-title">Runway sequence</h2>
+            </div>
+            <span id="runway-state" class="runway-state status-warn">Loading</span>
+          </header>
+          <div class="runway-body">
+            <div class="runway-strip" aria-label="Runway 09 to 27" role="img">
+              <span>09</span><span class="runway-centerline" aria-hidden="true"></span><span>27</span>
+            </div>
+            <div class="runway-now">
+              <p class="slot-label">Current slot</p>
+              <p class="runway-flight flight-code" id="runway-flight">—</p>
+              <p class="runway-slot flight-code" id="runway-slot">--:-- – --:--</p>
+              <p class="countdown-line"><span class="countdown-dot" aria-hidden="true"></span><span id="runway-countdown">Waiting for snapshot</span></p>
+            </div>
+            <div class="runway-next-block">
+              <p class="slot-label">Next up</p>
+              <p class="runway-next" id="runway-next">Waiting for sequence</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="ops-card queue-card" aria-labelledby="departure-title">
+          <header class="ops-card-header">
+            <div>
+              <p class="section-index">Departures</p>
+              <h2 id="departure-title">Takeoff queue</h2>
+            </div>
+            <span class="queue-count" id="departure-count">—</span>
+          </header>
+          <ol class="flight-list" id="departure-queue" aria-label="Takeoff queue">
+            <li class="empty-state">Loading simulation snapshot…</li>
+          </ol>
+        </article>
+      </section>
+
+      <p class="board-message" id="board-message" role="status" aria-live="polite">Loading the deterministic Stage 2 snapshot.</p>
+      <footer class="board-footer">
+        <span>Simulation data <span class="footer-separator">/</span> Not live operations</span>
+      </footer>
+    </div>
   </main>
 
   <script src="engine/config.js"></script>
@@ -123,6 +178,9 @@
   <script src="engine/scheduler.js"></script>
   <script src="engine/baseline.js"></script>
   <script src="engine/board-state.js"></script>
+  <script src="js/auth/roles.js"></script>
+  <script src="js/auth/session.js"></script>
+  <script src="js/data/store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

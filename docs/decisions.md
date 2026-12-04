@@ -33,3 +33,12 @@
 - Advance the simulated clock only through a manual button that adds one sim second. Do not add an automatic timer.
 - Use a responsive card layout, readable text labels with status colors, visible keyboard focus, and a CSS-only runway strip. Keep the board and sign-in styling separate through board-scoped CSS.
 - Keep Stage 2 limited to the board view and manual clock step; do not add later-stage features such as persistence, live APIs, or strategy controls.
+
+## Stage 3 role demo decisions
+
+- Keep the role picker on `index.html` and use ordinary page anchors to reach it from the top navigation and the informational `login.html` page. The separate page remains labeled **Demo mode · not secure** and collects no credentials.
+- Seed the demo with five in-memory identities: `observer`, `pilot.6E442`, `atco`, `supervisor`, and `admin`. Start in a Guest view with read-only Observer permissions; logout returns to that view.
+- Keep the role picker available, while hiding role-specific panels until the matching role is selected. Pilot sees only flight `6E442` and its own slot and fuel status. Admin sees the audit list. Supervisor and Admin can advance the simulation clock; other roles cannot.
+- Wrap operational data in `#board-dashboard`; Pilot sees the pilot panel in place of the general board. The dashboard, role, and audit state reset on page reload.
+- Keep audit entries in memory for the current page session and label them with simulation time only. Do not add browser storage, real timestamp APIs, passwords, or external authentication.
+- Limit Stage 3 to this role demonstration and its views; do not add later-stage persistence or live operations.

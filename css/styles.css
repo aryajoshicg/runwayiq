@@ -639,6 +639,236 @@ a:hover {
   letter-spacing: 0;
 }
 
+.board-page .role-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #94A3B8;
+  font-size: 11px;
+}
+
+.role-account p {
+  margin: 0;
+}
+
+.role-account strong,
+.role-account span:last-child {
+  color: #F1F5F9;
+}
+
+.role-account-separator {
+  margin: 0 3px;
+  color: #26364D;
+}
+
+.logout-button {
+  padding: 6px 9px;
+  border: 1px solid #26364D;
+  border-radius: 6px;
+  background-color: #151F32;
+  color: #F1F5F9;
+  font: 12px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  border-color: #38BDF8;
+  color: #38BDF8;
+}
+
+.role-picker,
+.role-panel {
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid #26364D;
+  border-radius: 12px;
+  background-color: #151F32;
+}
+
+.role-picker-heading,
+.role-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.role-picker-heading .eyebrow {
+  margin-bottom: 4px;
+}
+
+.role-picker-heading h2,
+.role-panel-heading h2 {
+  margin: 0;
+  color: #F1F5F9;
+  font-size: 19px;
+}
+
+.role-picker-copy {
+  margin: 4px 0 0;
+  color: #94A3B8;
+  font-size: 12px;
+}
+
+.role-access-notice {
+  margin: 12px 0 -5px;
+  color: #F59E0B;
+  font-size: 11px;
+}
+
+.role-info-link {
+  flex-shrink: 0;
+  padding-top: 4px;
+  font-size: 12px;
+}
+
+.role-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.role-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 120px;
+  padding: 9px 11px;
+  border: 1px solid #26364D;
+  border-radius: 7px;
+  background-color: #0B1220;
+  color: #F1F5F9;
+  font: bold 12px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.role-button span {
+  color: #94A3B8;
+  font-size: 10px;
+  font-weight: normal;
+}
+
+.role-button:hover,
+.role-button.is-active {
+  border-color: #38BDF8;
+  color: #38BDF8;
+}
+
+.role-button.is-active span {
+  color: #38BDF8;
+}
+
+.role-message {
+  min-height: 16px;
+  margin: 10px 0 0;
+  color: #94A3B8;
+  font-size: 11px;
+}
+
+.board-page .is-hidden {
+  display: none;
+}
+
+.board-page #board-dashboard.is-hidden,
+.board-page #pilot-summary.is-hidden,
+.board-page #audit-panel.is-hidden {
+  display: none;
+}
+
+.role-panel {
+  padding: 14px 16px;
+}
+
+.role-panel-heading {
+  align-items: center;
+}
+
+.role-panel-heading .section-index {
+  margin-bottom: 3px;
+}
+
+.role-panel-heading h2 {
+  font-size: 17px;
+}
+
+.role-panel-tag {
+  padding: 4px 7px;
+  border: 1px solid #26364D;
+  border-radius: 4px;
+  color: #94A3B8;
+  font-size: 10px;
+}
+
+.pilot-flight-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 12px 0 0;
+}
+
+.pilot-flight-details div {
+  min-width: 100px;
+}
+
+.pilot-flight-details dt {
+  color: #94A3B8;
+  font-size: 10px;
+}
+
+.pilot-flight-details dd {
+  margin: 4px 0 0;
+  color: #F1F5F9;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.audit-note {
+  margin: 10px 0;
+  color: #94A3B8;
+  font-size: 11px;
+}
+
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-list li {
+  padding: 8px 10px;
+  border: 1px solid #26364D;
+  border-radius: 6px;
+  background-color: #0B1220;
+  color: #F1F5F9;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.audit-list .empty-state {
+  color: #94A3B8;
+  font-family: Arial, sans-serif;
+}
+
+.login-role-link {
+  display: inline-block;
+  padding: 9px 12px;
+  border: 1px solid #38BDF8;
+  border-radius: 6px;
+  background-color: #151F32;
+  color: #38BDF8;
+}
+
+.login-role-link:hover {
+  background-color: #26364D;
+  text-decoration: none;
+}
+
 @media screen and (max-width: 1050px) {
   .board-main {
     padding-right: 24px;
@@ -678,6 +908,13 @@ a:hover {
   .board-page .site-nav a {
     padding: 7px 9px;
     font-size: 12px;
+  }
+
+  .board-page .role-account {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid #26364D;
   }
 
   .board-main {
@@ -737,6 +974,35 @@ a:hover {
   .board-footer {
     display: block;
     line-height: 1.8;
+  }
+
+  .role-picker,
+  .role-panel {
+    padding: 12px;
+  }
+
+  .role-picker-heading {
+    display: block;
+  }
+
+  .role-info-link {
+    display: inline-block;
+    margin-top: 8px;
+  }
+
+  .role-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .role-button {
+    min-width: 0;
+  }
+
+  .pilot-flight-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 
