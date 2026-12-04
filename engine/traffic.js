@@ -71,3 +71,61 @@ RunwayIQ.generateTraffic = function generateTraffic(options) {
   }
   return flights;
 };
+
+RunwayIQ.AIRLINE_CODES = ["AI", "6E", "UK", "SG", "QP", "IX", "BA", "LH", "EK", "QR", "SQ", "AF"];
+
+/*
+ * Random traffic for the Scenarios tab. The same seed always gives the same
+ * flights. Flight IDs look like airline codes (AI512) and never repeat an ID
+ * in usedIds or in the generated list.
+ */
+RunwayIQ.generateNamedTraffic = function generateNamedTraffic(options) {
+  var opts = options || {};
+  var seed = opts.seed || 1;
+  var used = (opts.usedIds || []).slice();
+  var flights = RunwayIQ.generateTraffic({ seed: seed, count: opts.count, startSec: opts.startSec });
+  var rand = RunwayIQ.createSeededRandom(seed + 7919);
+  var id;
+  var i;
+  for (i = 0; i < flights.length; i++) {
+    id = RunwayIQ.pickOne(rand, RunwayIQ.AIRLINE_CODES) + RunwayIQ.randomInt(rand, 100, 999);
+    while (used.indexOf(id) >= 0) {
+      id = RunwayIQ.pickOne(rand, RunwayIQ.AIRLINE_CODES) + RunwayIQ.randomInt(rand, 100, 999);
+    }
+    used.push(id);
+    flights[i].id = id;
+  }
+  return flights;
+};
+
+/*
+ * Realistic random values for the Add flight form. rand returns 0 <= x < 1
+ * (Math.random on the page, a seeded function in tests). usedIds are the
+ * flight IDs already taken, so the new ID is always unique.
+ */
+RunwayIQ.PASSENGER_RANGES = {
+  LIGHT: [4, 19],
+  MEDIUM: [90, 190],
+  HEAVY: [220, 350],
+  SUPER: [400, 550]
+};
+
+RunwayIQ.makeRandomFlightInput = function makeRandomFlightInput(rand, usedIds) {
+  var sizes = ["LIGHT", "MEDIUM", "MEDIUM", "MEDIUM", "HEAVY", "HEAVY", "SUPER"];
+  var wake = RunwayIQ.pickOne(rand, sizes);
+  var range = RunwayIQ.PASSENGER_RANGES[wake];
+  var operation = rand() < 0.55 ? "LAND" : "TAKEOFF";
+  var alternate = RunwayIQ.randomInt(rand, 15, 45);
+  var id = RunwayIQ.pickOne(rand, RunwayIQ.AIRLINE_CODES) + RunwayIQ.randomInt(rand, 100, 999);
+  while (usedIds.indexOf(id) >= 0) {
+    id = RunwayIQ.pickOne(rand, RunwayIQ.AIRLINE_CODES) + RunwayIQ.randomInt(rand, 100, 999);
+  }
+  return {
+    id: id,
+    operation: operation,
+    wake: wake,
+    fuel: operation === "LAND" ? "" + (alternate + RunwayIQ.randomInt(rand, 20, 90)) : "",
+    alternateMin: operation === "LAND" ? "" + alternate : "",
+    passengers: "" + RunwayIQ.randomInt(rand, range[0], range[1])
+  };
+};

@@ -24,6 +24,7 @@ RunwayIQ answers one question: **with one shared runway, who should go next, and
 | 4 | Flight actions, alerts, "Why this slot?", scenarios, strategy comparison, and redesigned board | Done, committed |
 | 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed |
 | 5 | Course-repo audit, runway closures, direction toggle (`09` ↔ `27`), override & cancel, session export, accessibility pass, demo script & UI checklist | Done |
+| 6 | Username/password demo logins, random traffic generator with pilot logins, Play/Pause clock | Done, not committed |
 
 ## Remaining work and how to do it
 
@@ -67,9 +68,8 @@ Each item lists the files to touch, the steps, and how to know it's done. Respec
 
 These are listed under "What is intentionally not included" below. Change `docs/decisions.md` first if the course scope changes:
 
-- Automatic clock.
 - Live flight data.
-- Real authentication.
+- Real authentication. The Stage 6 login form checks demo passwords stored in `js/auth/roles.js`, so it is not secure.
 - Browser storage.
 - Frameworks.
 
@@ -78,15 +78,23 @@ These are listed under "What is intentionally not included" below. Change `docs/
 1. Open the project folder: `/home/pal/Workspace/hack/runwayiq`
 2. Open `index.html` in a browser with JavaScript enabled.
 3. Choose a role in the **Demo access** panel. The demo uses no passwords.
-4. Open `login.html` for the **Demo mode · not secure** explanation and its link back to role selection.
+4. Open `login.html` for the **Demo mode · not secure** explanation and its link back to the sign-in screen.
 
 No build step is required.
 
+## Stage 6: log in, generate traffic, and press Play
+
+- **Log in:** open **Switch role** and enter a demo account: `observer` / `observer`, `atco` / `atco`, `admin` / `admin`, or `pilot.<FLIGHT>` / `pilot` for any flight on the board (for example `pilot.6E442`). The quick role buttons still work, and **Random pilot** signs in as the pilot of a random queued flight.
+- **Random traffic (Admin → Scenarios):** choose 1–20 extra flights and an optional seed, then **Generate random traffic**. The board restarts at 14:00 with the baseline plus the new flights. The same seed always gives the same flights, and the message lists the new pilot logins.
+- **Random data (ATCO/Admin → Add flight):** **🎲 Random data** fills the form with a new unused flight ID, operation, aircraft size, fuel and alternate minutes (landings only, fuel always above the alternate) and a passenger count that fits the size. Press it again for another set, then **Add flight**.
+- **Live simulation (Queue screen):** the Queue screen opens with a Live simulation panel: SIM clock, Start/Pause, speed (1x, 5x, 20x), Reset, the flight on the runway now with a progress bar, the next movement, and counts of waiting, landed, departed and joined flights. While it runs, cards show **Next**, **▲ n** when a flight moves up, and **New** when it joins; the Queue movements log lists joins, runway use, landings and takeoffs. Admin can add 1–10 random flights to the current queue with **🎲 Add random flights** or turn on auto traffic (1 flight every 3 SIM minutes). ATCO sees the same live panel without the controls.
+- **Play/Pause (Admin):** **▶ Play** advances one step (1, 5, or 20 sim seconds) every real second until **❚❚ Pause**. A green **Running** badge shows on the board for every role. The clock keeps running when you switch role, so you can start it as Admin and watch as ATCO or a pilot.
+
 ## Stage 3: try the role demo
 
-On load, the page shows the read-only **Observer** view as Guest. The available demo roles are Observer, Pilot (`pilot.6E442`), ATCO, and Admin. Choose **Pilot** to see only flight `6E442` and its own slot and fuel status. Observers can read current runway alerts. Choose **ATCO** to view the operations board and its flight controls. **Admin** can advance the simulation with manual steps and sees the session audit list. Select **Log out** to return to read-only Observer.
+On load, the page shows a full-page sign-in screen instead of the board. Choose **Pilot**, **ATCO**, or **Admin**; the demo username and password fill in automatically. A **Pilot** first picks the flight they are on (any flight on the board) and then sees only that flight's slot and fuel status. Choose **ATCO** to view the operations board and its flight controls. **Admin** can advance the simulation with manual steps and sees the session audit list. Select **Log out** to return to the sign-in screen.
 
-Role and audit data live only for the current page session. Reloading `index.html` resets the view to Guest/Observer and clears the audit list. Audit entries use simulated time; the demo does not create real timestamps. This is a local role demonstration, not secure authentication or an access-control system.
+Role and audit data live only for the current page session. Reloading `index.html` returns to the sign-in screen and clears the audit list. Audit entries use simulated time; the demo does not create real timestamps. This is a local role demonstration, not secure authentication or an access-control system.
 
 ## Stage 4: try the interactions
 
@@ -115,24 +123,25 @@ cat engine/{config,utils,fuel,priority,scheduler,comparator,traffic,baseline}.js
 cat engine/{config,utils,fuel,priority,scheduler}.js tests/edge-cases.js | node
 cat engine/{config,utils,fuel,priority,scheduler,comparator,baseline,board-state}.js tests/{assert,board-state.test}.js | node
 cat engine/{config,utils}.js js/data/store.js tests/{assert,audit.test}.js | node
+cat engine/{config,utils,traffic}.js js/auth/roles.js tests/{assert,stage6.test}.js | node
 ```
 
 ## What is included
 
-- **Flow Board (`index.html`)**: Responsive arrival queue, runway sequence, departure queue, summary values, role picker, role-specific panels, clock controls, and ATCO/Admin interactions.
-- **Demo Sign In (`login.html`)**: Information page labeled **Demo mode · not secure** with a direct link to `index.html#role-picker`. It does not collect credentials.
+- **Flow Board (`index.html`)**: Opens on a full-page sign-in screen (Pilot, ATCO or Admin; a pilot picks their flight and the demo login fills in), then shows the responsive arrival queue, runway sequence, departure queue, summary values, role-specific panels, clock controls, and ATCO/Admin interactions.
+- **Demo Sign In (`login.html`)**: Information page labeled **Demo mode · not secure** that lists the demo accounts and links to the sign-in screen on `index.html`.
 - **Shared CSS (`css/styles.css`)**: Stage 0 sign-in styling and board-scoped responsive styling for the board and role panels.
 
 ## What is intentionally not included
 
 - No live flight feed or operational runway guidance.
-- No automatic clock timer, APIs, browser storage, real timestamps, passwords, or real authentication.
+- No APIs, browser storage, real timestamps, or real authentication. Stage 6 demo passwords are visible in the source on purpose.
 - No JavaScript dependencies or frameworks.
 
 ## File-by-file explanation
 
 - `index.html` - Main Flow Board page. Uses semantic structure (`header`, `nav`, `main`, `section`, `article`, `footer`) with role panels, forms, alerts, runway closure/direction controls, and the landing queue, runway sequence, and takeoff queue. Loads the local scripts in order.
-- `login.html` - Demo sign-in information page. Links to the role picker; it does not collect credentials.
+- `login.html` - Demo sign-in information page. Links to the sign-in screen; it does not collect credentials.
 - `css/styles.css` - Shared stylesheet. Defines the exact RunwayIQ palette, base typography, layout with Flexbox/Grid, card/panel styling, WCAG AA contrast, and media queries for small screens and `prefers-reduced-motion`.
 - `css/features.css` - Operations tabs, toast, closures, override controls, and scenario/comparison layout styling.
 - `css/insights.css` - Strategy comparison table and "Why this slot?" score bar styling.

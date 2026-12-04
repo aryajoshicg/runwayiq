@@ -5,11 +5,18 @@
 var RunwayIQ = RunwayIQ || {};
 
 RunwayIQ.DEMO_USERS = [
-  { userId: "observer", displayName: "Observer", role: "Observer", flightId: null },
-  { userId: "pilot.6E442", displayName: "Pilot 6E442", role: "Pilot", flightId: "6E442" },
-  { userId: "atco", displayName: "Air traffic controller", role: "ATCO", flightId: null },
-  { userId: "admin", displayName: "Administrator", role: "Admin", flightId: null }
+  { userId: "observer", displayName: "Observer", role: "Observer", flightId: null, password: "observer" },
+  { userId: "pilot.6E442", displayName: "Pilot 6E442", role: "Pilot", flightId: "6E442", password: "pilot" },
+  { userId: "atco", displayName: "Air traffic controller", role: "ATCO", flightId: null, password: "atco" },
+  { userId: "admin", displayName: "Administrator", role: "Admin", flightId: null, password: "admin" }
 ];
+
+/*
+ * Every flight on the board also has a demo pilot login: pilot.<FLIGHT ID>.
+ * Demo passwords live in this file, so this is not secure authentication.
+ */
+RunwayIQ.PILOT_PREFIX = "pilot.";
+RunwayIQ.PILOT_PASSWORD = "pilot";
 
 RunwayIQ.ROLE_PERMISSIONS = [
   { role: "Observer", staffLevel: 0, viewBoard: true, viewOwnFlight: false, requestOwnFlight: false, declareEmergencyForOwnFlight: false },
@@ -53,6 +60,74 @@ RunwayIQ.getDemoUser = function getDemoUser(userId) {
         role: RunwayIQ.DEMO_USERS[i].role,
         flightId: RunwayIQ.DEMO_USERS[i].flightId
       };
+    }
+  }
+  if (typeof userId === "string" && userId.indexOf(RunwayIQ.PILOT_PREFIX) === 0 &&
+      userId.length > RunwayIQ.PILOT_PREFIX.length) {
+    return {
+      userId: userId,
+      displayName: "Pilot " + userId.slice(RunwayIQ.PILOT_PREFIX.length),
+      role: "Pilot",
+      flightId: userId.slice(RunwayIQ.PILOT_PREFIX.length)
+    };
+  }
+  return null;
+};
+
+RunwayIQ.normalizeDemoUsername = function normalizeDemoUsername(username) {
+  var text = typeof username === "string" ? username.trim() : "";
+  var lower = text.toLowerCase();
+  if (lower.indexOf(RunwayIQ.PILOT_PREFIX) === 0) {
+    return RunwayIQ.PILOT_PREFIX + text.slice(RunwayIQ.PILOT_PREFIX.length).toUpperCase();
+  }
+  return lower;
+};
+
+/*
+ * Check a demo username and password. flightIds lists the flights that
+ * currently have a pilot login. Returns { ok, user, message }.
+ */
+RunwayIQ.authenticateDemoUser = function authenticateDemoUser(username, password, flightIds) {
+  var userId = RunwayIQ.normalizeDemoUsername(username);
+  var flightId;
+  var ids = flightIds || [];
+  var i;
+  if (userId === "" || typeof password !== "string" || password === "") {
+    return { ok: false, user: null, message: "Enter a username and password." };
+  }
+  for (i = 0; i < RunwayIQ.DEMO_USERS.length; i++) {
+    if (RunwayIQ.DEMO_USERS[i].userId === userId) {
+      if (RunwayIQ.DEMO_USERS[i].password !== password) break;
+      return { ok: true, user: RunwayIQ.getDemoUser(userId), message: "" };
+    }
+  }
+  if (i === RunwayIQ.DEMO_USERS.length && userId.indexOf(RunwayIQ.PILOT_PREFIX) === 0) {
+    flightId = userId.slice(RunwayIQ.PILOT_PREFIX.length);
+    if (ids.indexOf(flightId) < 0) {
+      return { ok: false, user: null, message: "No flight " + flightId + " on the board." };
+    }
+    if (password === RunwayIQ.PILOT_PASSWORD) {
+      return { ok: true, user: RunwayIQ.getDemoUser(userId), message: "" };
+    }
+  }
+  return { ok: false, user: null, message: "Wrong username or password." };
+};
+
+/*
+ * The roles offered on the sign-in screen, and the demo username and
+ * password each one fills in. A pilot also needs a flight on the board.
+ */
+RunwayIQ.LOGIN_ROLES = ["Pilot", "ATCO", "Admin"];
+
+RunwayIQ.getDemoCredentials = function getDemoCredentials(role, flightId) {
+  var i;
+  if (role === "Pilot") {
+    if (typeof flightId !== "string" || flightId === "") return null;
+    return { username: RunwayIQ.PILOT_PREFIX + flightId, password: RunwayIQ.PILOT_PASSWORD };
+  }
+  for (i = 0; i < RunwayIQ.DEMO_USERS.length; i++) {
+    if (RunwayIQ.DEMO_USERS[i].role === role && RunwayIQ.DEMO_USERS[i].flightId === null) {
+      return { username: RunwayIQ.DEMO_USERS[i].userId, password: RunwayIQ.DEMO_USERS[i].password };
     }
   }
   return null;
