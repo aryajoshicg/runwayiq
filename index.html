@@ -246,8 +246,6 @@
           <button type="button" class="ops-tab-button" id="ops-tab-alerts" data-panel="alerts-panel" aria-pressed="false">Alerts</button>
           <button type="button" class="ops-tab-button" id="ops-tab-why" data-panel="why-panel" aria-pressed="false">Why</button>
           <button type="button" class="ops-tab-button is-hidden" id="ops-tab-runway" data-panel="runway-control-panel" aria-pressed="false">Runway</button>
-          <button type="button" class="ops-tab-button is-hidden" id="ops-tab-scenarios" data-panel="scenario-panel" aria-pressed="false">Scenarios</button>
-          <button type="button" class="ops-tab-button is-hidden" id="ops-tab-compare" data-panel="strategy-panel" aria-pressed="false">Compare</button>
         </nav>
 
         <div class="ops-tab-panels">
@@ -423,58 +421,6 @@
                 </ul>
               </div>
             </div>
-          </section>
-
-          <section id="scenario-panel" class="interaction-card is-hidden" aria-labelledby="scenario-title">
-            <header class="interaction-card-heading">
-              <h3 id="scenario-title">Scenarios</h3>
-              <p>Loading a scenario restarts the queue at 14:00 SIM.</p>
-            </header>
-            <div class="scenario-buttons">
-              <button type="button" class="form-submit" data-scenario="baseline">Reset baseline</button>
-              <button type="button" class="form-submit" data-scenario="fuel">Fuel emergency (BA118)</button>
-              <button type="button" class="form-submit" data-scenario="rush">Rush hour</button>
-            </div>
-            <form id="random-traffic-form" class="ops-form random-traffic-form" novalidate>
-              <h4 class="form-field-wide">Random traffic</h4>
-              <div class="form-field">
-                <label for="random-traffic-count">Extra flights</label>
-                <input id="random-traffic-count" name="count" type="number" min="1" max="20" step="1" value="8" required aria-describedby="random-traffic-message">
-              </div>
-              <div class="form-field">
-                <label for="random-traffic-seed">Seed (blank for random)</label>
-                <input id="random-traffic-seed" name="seed" type="number" min="1" max="999999" step="1" aria-describedby="random-traffic-message">
-              </div>
-              <button type="submit" class="form-submit primary-button form-field-wide">Generate random traffic</button>
-              <p class="form-field-wide random-traffic-message" id="random-traffic-message" aria-live="polite"></p>
-            </form>
-          </section>
-
-          <section id="strategy-panel" class="interaction-card feature-panel is-hidden" aria-labelledby="strategy-title">
-            <h3 id="strategy-title">Strategy comparison</h3>
-            <p id="strategy-verdict" aria-live="polite"></p>
-            <p id="strategy-note">Projected wait runs from request to slot start for scheduled flights in the pending queue. Priority wait tracks flights with emergency or departure-wait priority at their first possible slot.</p>
-            <p class="strategy-scroll-note">Scroll the table sideways to see all metrics.</p>
-            <div class="strategy-table-wrap" aria-labelledby="strategy-title" tabindex="0">
-              <table aria-describedby="strategy-note strategy-fuel-note">
-                <thead>
-                  <tr>
-                    <th scope="col">Strategy</th>
-                    <th scope="col">Scheduled</th>
-                    <th scope="col">Avg projected wait to slot (min)</th>
-                    <th scope="col">Max projected wait (min)</th>
-                    <th scope="col">Fuel risk</th>
-                    <th scope="col">Diversions</th>
-                    <th scope="col">Min reserve margin at slot (min)</th>
-                    <th scope="col">Landings below reserve at slot</th>
-                    <th scope="col">Avg priority wait (min)</th>
-                    <th scope="col">Runway clearance time (min)</th>
-                  </tr>
-                </thead>
-                <tbody id="strategy-results"></tbody>
-              </table>
-            </div>
-            <p id="strategy-fuel-note">Fuel risk includes landings below OK at slot start and diversions. Runway clearance time runs from the current SIM time to the last pending slot’s end.</p>
           </section>
         </div>
       </section>

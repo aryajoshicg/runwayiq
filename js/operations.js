@@ -1128,62 +1128,6 @@ RunwayIQ.getComparisonRows = function getComparisonRows() {
   });
 };
 
-RunwayIQ.renderStrategyComparison = function renderStrategyComparison() {
-  var rows = RunwayIQ.getComparisonRows();
-  var metrics = RunwayIQ.STRATEGY_METRICS;
-  var tbody = document.querySelector("#strategy-results");
-  var best = [];
-  var row;
-  var heading;
-  var cell;
-  var value;
-  var comparableValue;
-  var badge;
-  var allTied;
-  var i;
-  var j;
-  for (j = 0; j < metrics.length; j++) {
-    best[j] = null;
-    allTied = true;
-    for (i = 0; i < rows.length; i++) {
-      value = RunwayIQ.strategyMetricValue(rows[i], metrics[j]);
-      if (i > 0 && value !== RunwayIQ.strategyMetricValue(rows[0], metrics[j])) allTied = false;
-      if (value !== null && (best[j] === null || (metrics[j].higher ? value > best[j] : value < best[j]))) {
-        best[j] = value;
-      }
-    }
-    // A badge on every row tells the reader nothing, so skip columns where all strategies tie.
-    if (allTied) best[j] = null;
-  }
-  document.querySelector("#strategy-verdict").textContent = RunwayIQ.getStrategyVerdict(rows);
-  tbody.textContent = "";
-  for (i = 0; i < rows.length; i++) {
-    row = document.createElement("tr");
-    heading = document.createElement("th");
-    heading.scope = "row";
-    heading.textContent = RunwayIQ.STRATEGY_LABELS[rows[i].strategy];
-    row.appendChild(heading);
-    for (j = 0; j < metrics.length; j++) {
-      cell = document.createElement("td");
-      value = rows[i][metrics[j].key];
-      comparableValue = RunwayIQ.strategyMetricValue(rows[i], metrics[j]);
-      if (comparableValue === null && metrics[j].key !== "avgPriorityWaitMin") value = null;
-      cell.textContent = value === null ? "—" : value.toFixed(metrics[j].decimals);
-      if (metrics[j].key === "avgPriorityWaitMin" && rows[i].scheduledPriorityCount < rows[i].priorityFlightCount) {
-        cell.textContent += " (" + rows[i].scheduledPriorityCount + "/" + rows[i].priorityFlightCount + ")";
-      }
-      if (best[j] !== null && comparableValue === best[j]) {
-        badge = document.createElement("span");
-        badge.className = "strategy-best";
-        badge.textContent = "Best";
-        cell.appendChild(badge);
-      }
-      row.appendChild(cell);
-    }
-    tbody.appendChild(row);
-  }
-};
-
 RunwayIQ.renderRunwayControlPanel = function renderRunwayControlPanel() {
   var dir = RunwayIQ.BOARD_RUNWAY_DIRECTION || "09";
   var nextDir = dir === "09" ? "27" : "09";
@@ -1329,7 +1273,6 @@ RunwayIQ.renderOperationsPanels = function renderOperationsPanels(board) {
   var session = RunwayIQ.getDemoSession();
   var role = session ? session.role : "Observer";
   var canOperate = RunwayIQ.canRole(role, "viewOperations");
-  var canCompare = RunwayIQ.canRole(role, "compareStrategies");
   var canAdvance = RunwayIQ.canRole(role, "advanceSimulation");
   var canRunwayControl = RunwayIQ.canRole(role, "plannedClose");
   var canOverride = RunwayIQ.canRole(role, "override");
@@ -1347,8 +1290,6 @@ RunwayIQ.renderOperationsPanels = function renderOperationsPanels(board) {
   RunwayIQ.setBoardSectionVisible("#ops-panel", canOperate);
   RunwayIQ.setBoardSectionVisible("#observer-alerts", canViewAlerts);
   RunwayIQ.setBoardSectionVisible("#ops-tab-runway", canRunwayControl);
-  RunwayIQ.setBoardSectionVisible("#ops-tab-scenarios", RunwayIQ.canRole(role, "scenario"));
-  RunwayIQ.setBoardSectionVisible("#ops-tab-compare", canCompare);
   RunwayIQ.setBoardSectionVisible("#override-panel", canOverride);
   RunwayIQ.setBoardSectionVisible("#export-report-btn", canExport);
   activeTab = document.querySelector("#ops-tabs .ops-tab-button.is-active");
@@ -1387,7 +1328,6 @@ RunwayIQ.renderOperationsPanels = function renderOperationsPanels(board) {
   }
   if (canRunwayControl) RunwayIQ.renderRunwayControlPanel();
   if (canAdvance) RunwayIQ.renderClockControls();
-  if (canCompare) RunwayIQ.renderStrategyComparison();
 };
 
 RunwayIQ.loadOperationScenario = function loadOperationScenario(scenario) {
@@ -1781,33 +1721,4 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     });
   }
   for (i = 0; i < tabButtons.length; i++) bindTabButton(tabButtons[i]);
-
-  document.querySelector("#random-traffic-form").addEventListener("submit", function (event) {
-    var session = RunwayIQ.getDemoSession();
-    var countField = document.querySelector("#random-traffic-count");
-    var seedField = document.querySelector("#random-traffic-seed");
-    var feedback = document.querySelector("#random-traffic-message");
-    var count = Number(countField.value);
-    var seed = seedField.value === "" ? RunwayIQ.floorNumber(Math.random() * 999999) + 1 : Number(seedField.value);
-    event.preventDefault();
-    if (!session || !RunwayIQ.canRole(session.role, "scenario")) return;
-    if (!RunwayIQ.isWholeNumber(count) || count < 1 || count > 20) {
-      RunwayIQ.finishOperation(session, { ok: false, message: "Choose 1 to 20 extra flights." }, feedback);
-      countField.focus();
-      return;
-    }
-    if (!RunwayIQ.isWholeNumber(seed) || seed < 1 || seed > 999999) {
-      RunwayIQ.finishOperation(session, { ok: false, message: "Seed must be a whole number from 1 to 999999." }, feedback);
-      seedField.focus();
-      return;
-    }
-    RunwayIQ.finishOperation(session, RunwayIQ.loadRandomTraffic(count, seed), feedback);
-  });
-
-  document.querySelector("#scenario-panel").addEventListener("click", function (event) {
-    var session = RunwayIQ.getDemoSession();
-    var scenario = event.target.getAttribute("data-scenario");
-    if (!session || !RunwayIQ.canRole(session.role, "scenario") || !scenario) return;
-    RunwayIQ.finishOperation(session, RunwayIQ.loadOperationScenario(scenario));
-  });
 };
