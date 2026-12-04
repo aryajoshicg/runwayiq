@@ -1,0 +1,859 @@
+/* Stage 7: view switcher, Queue, Alerts, Analytics, Emergency watch, Radar, runway strip. */
+
+/* ---------- layout: sidebar on wide screens, wrapping buttons on narrow ones ---------- */
+.view-shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+}
+
+.view-nav-label {
+  display: none;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.view-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-button:hover {
+  border-color: var(--accent);
+}
+
+.view-button.is-active {
+  border-color: var(--accent);
+  background: #0E2A3D;
+  color: var(--accent);
+}
+
+.view-button.is-hidden {
+  display: none;
+}
+
+.view-count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.view-count:empty {
+  display: none;
+}
+
+.view-count-danger {
+  background: #3B1822;
+  color: var(--danger-text);
+}
+
+.view-stack {
+  min-width: 0;
+}
+
+.app-view.is-hidden {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .view-shell {
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .view-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .view-nav-label {
+    display: block;
+  }
+}
+
+/* ---------- shared view pieces ---------- */
+.view-heading {
+  margin-bottom: 12px;
+}
+
+.view-heading h2 {
+  font-size: 20px;
+}
+
+.view-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.view-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.view-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.view-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.view-table th,
+.view-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.view-table th {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.view-table tbody tr:hover {
+  background: #1B2840;
+}
+
+.view-table td.status-ok,
+.view-table td.status-warn,
+.view-table td.status-mayday,
+.kpi-value.status-ok,
+.kpi-value.status-warn,
+.kpi-value.status-mayday {
+  color: var(--signal);
+}
+
+.watch-row-critical {
+  background: #2A1320;
+}
+
+.table-flight-button {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--navy);
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table-flight-button:hover {
+  border-color: var(--accent);
+}
+
+.alert-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+#alert-ack-all.is-hidden {
+  display: none;
+}
+
+/* ---------- Analytics: CSS bar charts ---------- */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.chart-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.chart-card-wide {
+  grid-column: 1 / -1;
+}
+
+.chart-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.bar-chart {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 140px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.bar-label {
+  overflow: hidden;
+  color: var(--text);
+}
+
+.bar-track {
+  display: block;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--navy);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--signal, var(--muted));
+  transition: width 0.4s ease;
+}
+
+.bar-fill.status-neutral {
+  background: var(--muted);
+}
+
+.bar-fill.bar-land {
+  background: var(--accent);
+}
+
+.bar-fill.bar-takeoff {
+  background: var(--ok);
+}
+
+.bar-fill.bar-accent {
+  background: var(--accent);
+}
+
+.bar-value {
+  color: var(--muted);
+  font-family: var(--mono);
+  text-align: right;
+}
+
+.chart-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- Emergency watch ---------- */
+.watch-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* ---------- Radar ---------- */
+.radar-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.radar-scope {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid #1F5C47;
+  border-radius: 50%;
+  background: #06140F;
+}
+
+.radar-ring {
+  position: absolute;
+  border: 1px solid #1F5C47;
+  border-radius: 50%;
+}
+
+/* Rings at 15/30/45/60 minutes: radius 10/20/30/40%, matching the blip distance in js/views.js. */
+.radar-ring-1 { top: 40%; left: 40%; width: 20%; height: 20%; }
+.radar-ring-2 { top: 30%; left: 30%; width: 40%; height: 40%; }
+.radar-ring-3 { top: 20%; left: 20%; width: 60%; height: 60%; }
+.radar-ring-4 { top: 10%; left: 10%; width: 80%; height: 80%; }
+
+.radar-sweep {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 50%;
+  background: #22C55E;
+  opacity: 0.7;
+  transform-origin: 50% 100%;
+  animation: radar-sweep 4s linear infinite;
+}
+
+@keyframes radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.radar-runway {
+  position: absolute;
+  top: 49%;
+  left: 44%;
+  width: 12%;
+  height: 2%;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+.radar-blip {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 5px;
+  border: 1px solid var(--signal, var(--ok));
+  border-radius: 4px;
+  background: #06140F;
+  color: var(--signal, var(--ok));
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: left 0.8s linear, top 0.8s linear;
+}
+
+.radar-blip::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--signal, var(--ok));
+  vertical-align: 1px;
+}
+
+.radar-blip.status-neutral,
+.radar-ground-button.status-neutral {
+  --signal: var(--ok);
+}
+
+.radar-blip:hover,
+.radar-blip.is-selected,
+.radar-ground-button:hover,
+.radar-ground-button.is-selected {
+  background: var(--signal, var(--ok));
+  color: #06140F;
+}
+
+.radar-blip.is-selected::before {
+  background: #06140F;
+}
+
+.radar-side h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.radar-detail {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.radar-detail-title {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.radar-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.radar-facts dt {
+  color: var(--muted);
+}
+
+.radar-facts dd {
+  margin: 0;
+}
+
+.radar-ground {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.radar-ground-button {
+  padding: 5px 8px;
+  border: 1px solid var(--signal, var(--ok));
+  border-radius: 5px;
+  background: var(--navy);
+  color: var(--signal, var(--ok));
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ---------- runway strip picture ---------- */
+.runway-strip {
+  position: relative;
+  height: 46px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #1A2333;
+}
+
+.runway-strip.is-closed {
+  border-color: var(--danger);
+  background: #2A1320;
+}
+
+.runway-centerline {
+  position: absolute;
+  top: 50%;
+  left: 12%;
+  width: 76%;
+  border-top: 2px dashed #64748B;
+}
+
+.runway-end {
+  position: absolute;
+  top: 50%;
+  padding: 0 4px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.runway-end-start {
+  left: 4px;
+}
+
+.runway-end-finish {
+  right: 4px;
+}
+
+.runway-plane {
+  position: absolute;
+  top: 50%;
+  color: var(--accent);
+  font-size: 24px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  transition: left 0.8s linear;
+}
+
+.runway-plane.plane-takeoff {
+  color: var(--ok);
+}
+
+.runway-plane.is-hidden {
+  display: none;
+}
+
+.runway-strip-caption {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 1000px) {
+  .view-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .radar-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .chart-grid,
+  .watch-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-card {
+    grid-column: 1 / -1;
+  }
+
+  .bar-row {
+    grid-template-columns: 70px minmax(0, 1fr) 110px;
+  }
+
+  .radar-scope {
+    width: 290px;
+    height: 290px;
+    margin: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep {
+    animation: none;
+  }
+
+  .radar-blip,
+  .runway-plane,
+  .bar-fill {
+    transition: none;
+  }
+}
+
+/* ---------- Queue screen holds the landing/takeoff cards; Flow Board keeps the runway ---------- */
+.board-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "runway";
+}
+
+.queue-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-areas: "arrivals departures detail";
+  align-items: start;
+  gap: 12px;
+}
+
+.flight-detail-panel {
+  grid-area: detail;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.detail-why-button {
+  margin-top: 12px;
+}
+
+.flight-card.is-selected {
+  border-color: var(--accent);
+  background: #0E2A3D;
+}
+
+@media (max-width: 1000px) {
+  .queue-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "detail detail" "arrivals departures";
+  }
+}
+
+@media (max-width: 700px) {
+  .queue-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "detail" "arrivals" "departures";
+  }
+}
+
+/* ---------- Live simulation panel on the Queue screen ---------- */
+.queue-sim {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.queue-sim-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.queue-sim-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.queue-sim-head h3 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.queue-sim-clock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+#qsim-time {
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.queue-sim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-sim-controls .play-button {
+  min-width: 96px;
+}
+
+.board-page .queue-sim-reset {
+  border-color: var(--line);
+  background: var(--navy);
+  color: var(--text);
+}
+
+.queue-sim-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.queue-sim-runway {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--navy);
+}
+
+.queue-sim-label,
+.queue-sim-stats dt,
+.queue-sim-log-wrap h4 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.queue-sim-runway-flight {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.queue-sim-progress {
+  height: 6px;
+  margin: 8px 0 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.queue-sim-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.9s linear;
+}
+
+.queue-sim-progress span.is-takeoff {
+  background: var(--ok);
+}
+
+.queue-sim-next {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.queue-sim-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.queue-sim-stats div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--navy);
+}
+
+.queue-sim-stats dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.queue-sim-traffic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+
+.queue-sim-traffic .form-field {
+  width: 120px;
+}
+
+.queue-sim-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.queue-sim-message {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.queue-sim-message:empty {
+  display: none;
+}
+
+.queue-sim-message.is-error {
+  color: var(--danger-text);
+}
+
+.queue-sim-log-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.queue-sim-log {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  max-height: 280px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.queue-sim-event {
+  display: flex;
+  gap: 10px;
+  padding: 4px 6px;
+  border-left: 3px solid var(--line);
+  font-size: 12px;
+}
+
+.queue-sim-event-time {
+  color: var(--muted);
+}
+
+.queue-sim-event-land { border-left-color: var(--accent); }
+.queue-sim-event-takeoff { border-left-color: var(--ok); }
+.queue-sim-event-runway { border-left-color: var(--warn); }
+.queue-sim-event-join { border-left-color: #A78BFA; }
+.queue-sim-event-leave { border-left-color: var(--danger-text); }
+
+.queue-sim-event:first-child {
+  background: var(--navy);
+}
+
+/* Cards that just moved in the queue */
+.queue-move {
+  margin-right: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.queue-move-up { background: rgba(34, 197, 94, 0.18); color: var(--ok); }
+.queue-move-down { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+.queue-move-new { background: rgba(167, 139, 250, 0.2); color: #C4B5FD; }
+.queue-move-next { background: rgba(56, 189, 248, 0.18); color: var(--accent); }
+
+.queue-move + .queue-move {
+  margin-left: -4px;
+}
+
+.flight-card.is-next {
+  border-left: 3px solid var(--accent);
+}
+
+.flight-card.moved-up { box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.45); }
+.flight-card.moved-new { box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.55); }
+
+@media (max-width: 900px) {
+  .queue-sim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .queue-sim-log-wrap {
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 520px) {
+  .queue-sim-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

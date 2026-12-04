@@ -36,3 +36,12 @@ Every HTML tag/attribute, CSS property/selector, and JavaScript construct used i
 - Replaced `<progress>` with a styled `.runway-progress` / `.runway-progress-fill` `<div>` pair and text countdown.
 - Replaced `role="tablist"` / `role="tab"` / `role="tabpanel"` / arrow-key tab switching with plain `.ops-tab-button` buttons toggling `.is-active` and `.is-hidden` via `classList`.
 - Replaced `Array.from`, `.every()`, `.some()`, `.closest()`, `.dataset`, `Number.isSafeInteger`, and `/[A-Z0-9]/` regex in `js/operations.js` with `for` loops, `getAttribute`/`setAttribute`, `isWholeNumber`, and `isAlphanumericUpper`.
+
+## Stage 6 additions (outside lessons 00–07, approved scope change)
+
+| Feature | File | Course lesson |
+|---|---|---|
+| `<input type="password">`, `autocomplete` | `index.html` (login form) | [13.Form/01.Form.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/13.Form/01.Form.md) |
+| `setInterval` / `clearInterval` for Play/Pause | `js/app.js` | [14.sync_vs_async/04.setTimeout_setInterval_setImmediate.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/14.sync_vs_async/04.setTimeout_setInterval_setImmediate.md) |
+| `Math.random` for a blank seed and the Random pilot button | `js/app.js`, `js/operations.js` | [10.major_es6_features/01.template_literals.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/10.major_es6_features/01.template_literals.md) (used in an example) |
+| `flex-shrink`, `flex-wrap` on the board heading | `css/features.css` | [32.CSS_Flex/01.CSS_Flex.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/32.CSS_Flex/01.CSS_Flex.md) |

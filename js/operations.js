@@ -1411,7 +1411,87 @@ RunwayIQ.loadOperationScenario = function loadOperationScenario(scenario) {
   RunwayIQ.initializeOperations(flights, baseline.simTimeSec, baseline.existingSlots);
   RunwayIQ.OP_STATE.speed = clock.speed;
   RunwayIQ.BOARD_SIM_TIME = baseline.simTimeSec;
+  if (typeof RunwayIQ.resetSimEvents === "function") RunwayIQ.resetSimEvents(labels[scenario] + " loaded");
   return { ok: true, action: "scenario", targetId: labels[scenario], message: labels[scenario] + " loaded at 14:00 SIM." };
+};
+
+/*
+ * Baseline flights plus count random flights from seed, restarted at 14:00 SIM
+ * like the other scenarios. Each new flight gets a pilot.<ID> login.
+ */
+RunwayIQ.loadRandomTraffic = function loadRandomTraffic(count, seed) {
+  var baseline = RunwayIQ.BASELINE;
+  var flights = RunwayIQ.cloneFlights(baseline.flights);
+  var clock = RunwayIQ.OP_STATE;
+  var usedIds = [];
+  var generated;
+  var logins = [];
+  var i;
+  for (i = 0; i < flights.length; i++) usedIds.push(flights[i].id);
+  for (i = 0; i < baseline.existingSlots.length; i++) usedIds.push(baseline.existingSlots[i].flightId);
+  generated = RunwayIQ.generateNamedTraffic({ seed: seed, count: count, startSec: baseline.simTimeSec, usedIds: usedIds });
+  for (i = 0; i < generated.length; i++) logins.push(RunwayIQ.PILOT_PREFIX + generated[i].id);
+  RunwayIQ.initializeOperations(flights.concat(generated), baseline.simTimeSec, baseline.existingSlots);
+  RunwayIQ.OP_STATE.speed = clock.speed;
+  RunwayIQ.BOARD_SIM_TIME = baseline.simTimeSec;
+  if (typeof RunwayIQ.resetSimEvents === "function") {
+    RunwayIQ.resetSimEvents("Random traffic loaded: baseline + " + count + " flights, seed " + seed);
+  }
+  return {
+    ok: true,
+    action: "random traffic",
+    targetId: "seed " + seed,
+    reason: count + " flights",
+    message: "Random traffic loaded at 14:00 SIM: " + count + " extra flights, seed " + seed +
+      ". New pilot logins (password pilot): " + logins.join(", ") + "."
+  };
+};
+
+/*
+ * Add count random flights to the CURRENT board at the CURRENT SIM time.
+ * Unlike loadRandomTraffic, the clock and the flights already on the board
+ * are kept. New flights get airline-style IDs that were never used before,
+ * then the queue is replanned the same way as the Add flight form.
+ */
+RunwayIQ.addRandomTraffic = function addRandomTraffic(count, seed) {
+  var state = RunwayIQ.OP_STATE;
+  var now = RunwayIQ.BOARD_SIM_TIME;
+  var generated;
+  var ids = [];
+  var logins = [];
+  var diverted = [];
+  var message;
+  var i;
+  if (state === null) return { ok: false, message: "Operations are not initialized." };
+  if (!RunwayIQ.isWholeNumber(count) || count < 1 || count > 10) {
+    return { ok: false, message: "Flights must be a whole number from 1 to 10." };
+  }
+  if (!RunwayIQ.isWholeNumber(seed) || seed < 1 || seed > 999999) {
+    return { ok: false, message: "Seed must be a whole number from 1 to 999999." };
+  }
+  generated = RunwayIQ.generateNamedTraffic({ seed: seed, count: count, startSec: now, usedIds: state.usedFlightIds });
+  for (i = 0; i < generated.length; i++) {
+    state.flights.push(generated[i]);
+    state.usedFlightIds.push(generated[i].id);
+    ids.push(generated[i].id);
+    logins.push(RunwayIQ.PILOT_PREFIX + generated[i].id);
+  }
+  RunwayIQ.replanOperations(now);
+  for (i = 0; i < ids.length; i++) {
+    if (RunwayIQ.findOperationFlight(ids[i]) === null) diverted.push(ids[i]);
+  }
+  message = "Added " + count + (count === 1 ? " random flight" : " random flights") + " at " +
+    RunwayIQ.secondsToClock(now) + " SIM (seed " + seed + "): " + ids.join(", ") +
+    ". Pilot logins (password pilot): " + logins.join(", ") + ".";
+  if (diverted.length > 0) message += " Diverted by the scheduler: " + diverted.join(", ") + ".";
+  return {
+    ok: true,
+    action: "add random flights",
+    targetId: "seed " + seed,
+    reason: count + " flights",
+    flightIds: ids,
+    message: message
+  };
 };
 
 RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
@@ -1491,6 +1571,17 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
   });
   operationField.addEventListener("change", updateLandingFields);
   updateLandingFields();
+  document.querySelector("#add-plane-random").addEventListener("click", function () {
+    var input = RunwayIQ.makeRandomFlightInput(Math.random, RunwayIQ.OP_STATE.usedFlightIds);
+    flightIdField.value = input.id;
+    operationField.value = input.operation;
+    sizeField.value = input.wake;
+    fuelField.value = input.fuel;
+    alternateField.value = input.alternateMin;
+    passengersField.value = input.passengers;
+    updateLandingFields();
+    validatedFields.forEach(function (field) { setFieldError(field, ""); });
+  });
   addForm.addEventListener("submit", function (event) {
     var session = RunwayIQ.getDemoSession();
     var result;
@@ -1536,7 +1627,7 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     var origin = RunwayIQ.operationToastOrigin;
     RunwayIQ.showOperationToast("");
     if (origin && document.body.contains(origin) && !origin.classList.contains("is-hidden")) origin.focus();
-    else document.querySelector("#role-picker summary").focus();
+    else document.querySelector("#logout-button").focus();
   });
 
   document.querySelector("#alert-list").addEventListener("click", function (event) {
@@ -1690,6 +1781,28 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     });
   }
   for (i = 0; i < tabButtons.length; i++) bindTabButton(tabButtons[i]);
+
+  document.querySelector("#random-traffic-form").addEventListener("submit", function (event) {
+    var session = RunwayIQ.getDemoSession();
+    var countField = document.querySelector("#random-traffic-count");
+    var seedField = document.querySelector("#random-traffic-seed");
+    var feedback = document.querySelector("#random-traffic-message");
+    var count = Number(countField.value);
+    var seed = seedField.value === "" ? RunwayIQ.floorNumber(Math.random() * 999999) + 1 : Number(seedField.value);
+    event.preventDefault();
+    if (!session || !RunwayIQ.canRole(session.role, "scenario")) return;
+    if (!RunwayIQ.isWholeNumber(count) || count < 1 || count > 20) {
+      RunwayIQ.finishOperation(session, { ok: false, message: "Choose 1 to 20 extra flights." }, feedback);
+      countField.focus();
+      return;
+    }
+    if (!RunwayIQ.isWholeNumber(seed) || seed < 1 || seed > 999999) {
+      RunwayIQ.finishOperation(session, { ok: false, message: "Seed must be a whole number from 1 to 999999." }, feedback);
+      seedField.focus();
+      return;
+    }
+    RunwayIQ.finishOperation(session, RunwayIQ.loadRandomTraffic(count, seed), feedback);
+  });
 
   document.querySelector("#scenario-panel").addEventListener("click", function (event) {
     var session = RunwayIQ.getDemoSession();

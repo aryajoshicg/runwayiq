@@ -5,7 +5,7 @@ Run this manual check on `index.html` and `login.html` at both **1280px** (deskt
 ## General & Console
 
 - [ ] Open `index.html`: zero console errors or warnings.
-- [ ] Open `login.html`: displays `Demo mode · not secure`, explanation copy, and working links to `index.html` and `index.html#role-picker`.
+- [ ] Open `login.html`: displays `Demo mode · not secure`, explanation copy, and a working link to the sign-in screen on `index.html`.
 - [ ] No horizontal page overflow at 1280px or 390px (except horizontal scroll inside `.strategy-table-wrap`).
 
 ## Observer (Default / Guest)
@@ -47,9 +47,32 @@ Run this manual check on `index.html` and `login.html` at both **1280px** (deskt
 - [ ] **Compare**: table scrolls cleanly on 390px, `Best` badges appear only where strategies differ, and verdict matches the numbers.
 - [ ] **Session audit**: consecutive clock steps collapse into one row, newest first; **Download session report** downloads `runwayiq-session-report.txt`.
 
+## Stage 6: logins, random traffic, Play/Pause
+
+- [ ] Login form: `admin` / `admin` signs in as Admin and closes the menu; a wrong password shows `Wrong username or password.`; `pilot.ZZ999` / `pilot` shows `No flight ZZ999 on the board.`
+- [ ] `pilot.6E442` / `pilot` opens the pilot view for 6E442; **Random pilot** opens the pilot view for a queued flight.
+- [ ] Admin → Scenarios → Random traffic with seed `777` and 5 flights loads at `14:00:00` and lists 5 new pilot logins; the same seed gives the same flights again; 50 flights shows `Choose 1 to 20 extra flights.`
+- [ ] **▶ Play** turns into **❚❚ Pause**, shows the green **Running** badge, and advances SIM time by the selected step every second; switching to Observer or a pilot keeps the clock running; **Pause** stops it.
+- [ ] Audit shows `SIM play`, one collapsed `SIM +…` row, and `SIM pause`.
+
 ## Keyboard & Accessibility
 
 - [ ] Tab order reaches navigation, Switch role summary, Log out, clock controls, flight cards, ops tab buttons, active form fields, alerts, and sequence guide.
 - [ ] Visible focus outline appears on every interactive control (`:focus`).
 - [ ] Toast close (`×`) returns focus to the triggering control.
 - [ ] `prefers-reduced-motion: reduce` disables smooth scroll and motion.
+
+## Sign-in screen
+
+- [ ] Opening or reloading `index.html` shows only the full-page sign-in screen, with Pilot, ATCO and Admin cards and no board behind it.
+- [ ] Admin fills `admin` / `admin`; ATCO fills `atco` / `atco`; neither shows the flight list.
+- [ ] Pilot shows **Which flight are you on?**; signing in before choosing shows `Choose the flight you are on.`; choosing a flight fills `pilot.<FLIGHT>` / `pilot` and signs in to that flight's panel.
+- [ ] Log out returns to an empty sign-in screen.
+
+## Queue live simulation
+
+- [ ] There is no separate Simulator tab; the Queue screen starts with the Live simulation panel.
+- [ ] As Admin, choose 20x and Start: the clock runs, the runway bar fills, the first card in each queue shows **Next**, and cards show **▲ 1** as flights ahead of them use the runway.
+- [ ] **Add to queue** with 3 adds three **New** cards and three "joined the queue" lines to Queue movements.
+- [ ] Reset pauses and returns to 14:00 with an empty movements log; as ATCO the panel shows without controls.
+- [ ] Add flight → **🎲 Random data** fills every field with a new flight ID (fuel and alternate only for landings); **Add flight** then adds it with no errors.

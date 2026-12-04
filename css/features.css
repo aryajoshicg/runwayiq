@@ -241,3 +241,248 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Stage 6: login form, play/pause, random traffic */
+.login-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.login-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-hint strong {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.role-section-label {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sim-live {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sim-live.is-hidden {
+  display: none;
+}
+
+.play-button {
+  background: var(--navy);
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.play-button.is-active {
+  background: var(--ok);
+  color: var(--navy);
+}
+
+.random-traffic-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.random-traffic-form h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.random-traffic-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.random-traffic-message.is-error {
+  color: var(--danger-text);
+}
+
+/* Keep "Flow Board" on one line now that the clock row has a Play button. */
+.board-heading {
+  flex-wrap: wrap;
+}
+
+.board-heading > div:first-child {
+  flex-shrink: 0;
+}
+
+/* Sign-in screen: shown on start and after Log out, in place of the board */
+.board-page:not(.is-signed-out) > .login-screen,
+.board-page.is-signed-out > .site-header,
+.board-page.is-signed-out > .board-main {
+  display: none;
+}
+
+.login-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px var(--gutter);
+  background: var(--navy);
+}
+
+.login-panel {
+  width: 100%;
+  max-width: 460px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.login-brand {
+  margin-bottom: 22px;
+}
+
+.login-panel h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.login-intro {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.login-notice {
+  display: inline-block;
+  margin-top: 12px;
+}
+
+.login-panel .login-form {
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.login-roles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.login-roles legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.login-role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.login-role {
+  --signal: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 92px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--line);
+  border-radius: 6px;
+  background: var(--navy);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.login-role-pilot { --signal: var(--ok); }
+.login-role-atco { --signal: var(--accent); }
+.login-role-admin { --signal: var(--warn); }
+
+.login-role:hover {
+  border-color: var(--signal);
+}
+
+.login-role[aria-pressed="true"] {
+  border-color: var(--signal);
+  border-top-color: var(--signal);
+  background: var(--surface);
+}
+
+.login-role-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.login-role[aria-pressed="true"] .login-role-name {
+  color: var(--signal);
+}
+
+.login-role-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.login-submit {
+  width: 100%;
+  padding: 10px;
+}
+
+.login-panel .field-error:empty {
+  display: none;
+}
+
+.login-panel .login-hint {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 520px) {
+  .login-screen {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+
+  .login-panel {
+    padding: 20px 16px;
+  }
+
+  .login-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-role {
+    min-height: 0;
+  }
+}
+
+/* Add flight: Random data + Add flight buttons share the last row */
+.add-plane-buttons {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 9px;
+}
+
+.add-plane-buttons .form-submit {
+  width: 100%;
+}

@@ -7,8 +7,57 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/features.css">
   <link rel="stylesheet" href="css/insights.css">
+  <link rel="stylesheet" href="css/views.css">
 </head>
-<body class="board-page">
+<body class="board-page is-signed-out">
+  <div class="login-screen" id="login-screen">
+    <section class="login-panel" aria-labelledby="login-title">
+      <div class="brand login-brand">
+        <p class="brand-name">RunwayIQ</p>
+        <span class="demo-tag">Simulation</span>
+      </div>
+      <h1 id="login-title">Sign in</h1>
+      <p class="login-intro">Choose who you are to open the Flow Board.</p>
+      <p class="status-chip status-warn login-notice">Demo mode · not secure</p>
+      <form id="login-form" class="login-form" novalidate>
+        <fieldset class="login-roles">
+          <legend>I am signing in as</legend>
+          <div class="login-role-grid">
+            <button type="button" class="login-role login-role-pilot" data-role="Pilot" aria-pressed="false">
+              <span class="login-role-name">Pilot</span>
+              <span class="login-role-note">Your own flight and slot</span>
+            </button>
+            <button type="button" class="login-role login-role-atco" data-role="ATCO" aria-pressed="false">
+              <span class="login-role-name">ATCO</span>
+              <span class="login-role-note">Queue and flight actions</span>
+            </button>
+            <button type="button" class="login-role login-role-admin" data-role="Admin" aria-pressed="false">
+              <span class="login-role-name">Admin</span>
+              <span class="login-role-note">Simulation and settings</span>
+            </button>
+          </div>
+        </fieldset>
+        <div class="form-field is-hidden" id="login-flight-field">
+          <label for="login-flight">Which flight are you on?</label>
+          <select id="login-flight" name="flight" aria-describedby="login-error">
+            <option value="" selected disabled>Select your flight</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required aria-describedby="login-error">
+        </div>
+        <div class="form-field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required aria-describedby="login-error">
+        </div>
+        <button class="form-submit primary-button login-submit" type="submit">Sign in</button>
+        <p class="field-error" id="login-error" aria-live="polite"></p>
+      </form>
+      <p class="login-hint">Picking a role fills in its demo username and password. These passwords are public. <a href="login.html">About demo sign-in</a></p>
+    </section>
+  </div>
+
   <header class="site-header board-header">
     <div class="brand">
       <p class="brand-name">RunwayIQ</p>
@@ -17,30 +66,12 @@
     <nav class="site-nav" aria-label="Main navigation">
       <ul>
         <li><a href="index.html" class="active-link" aria-current="page">Flow Board</a></li>
-        <li><a href="#role-picker">Sign In</a></li>
       </ul>
     </nav>
-    <div class="role-account role-account-observer" id="role-account" aria-label="Current demo user">
-      <span class="role-chip" id="role-name" aria-live="polite">Observer · read-only</span>
-      <strong id="role-user">Guest</strong>
-      <details class="role-picker" id="role-picker">
-        <summary>Switch role</summary>
-        <div class="role-picker-menu">
-          <div class="role-picker-heading">
-            <h2>Choose a demo role</h2>
-            <a href="login.html">About demo sign-in</a>
-          </div>
-          <p class="role-access-notice">Demo mode · not secure</p>
-          <div class="role-options" aria-label="Demo roles">
-            <button id="sign-in-observer" class="role-button" type="button">Observer <span>Read-only</span></button>
-            <button id="sign-in-pilot" class="role-button" type="button">Pilot <span>Flight 6E442</span></button>
-            <button id="sign-in-atco" class="role-button" type="button">ATCO <span>Flight controls</span></button>
-            <button id="sign-in-admin" class="role-button" type="button">Admin <span>Simulation controls</span></button>
-          </div>
-          <p class="role-message" id="role-message" aria-live="polite">Read-only Observer demo session.</p>
-        </div>
-      </details>
-      <button id="logout-button" class="logout-button is-hidden" type="button">Log out</button>
+    <div class="role-account" id="role-account" aria-label="Current demo user">
+      <span class="role-chip" id="role-name" aria-live="polite">—</span>
+      <strong id="role-user">—</strong>
+      <button id="logout-button" class="logout-button" type="button">Log out</button>
     </div>
   </header>
 
@@ -109,7 +140,8 @@
         <div class="sim-controls">
           <div class="sim-clock">
             <span class="sim-label">Sim time</span>
-            <time id="sim-time" class="flight-code" aria-live="polite">--:--:--</time>
+            <time id="sim-time" class="flight-code">--:--:--</time>
+            <span id="sim-live" class="sim-live is-hidden">Running</span>
           </div>
           <div class="clock-controls is-hidden" id="clock-controls" aria-label="Simulation clock controls">
             <div class="sim-speed-group" aria-label="Seconds per manual step">
@@ -118,12 +150,13 @@
               <button id="sim-speed-20" data-step-seconds="20" class="sim-speed-button" type="button" aria-pressed="false">20 sec</button>
             </div>
             <div class="sim-step-buttons">
+              <button id="sim-play" class="step-button play-button" type="button" aria-pressed="false" aria-describedby="clock-note">▶ Play</button>
               <button id="sim-step" class="step-button" type="button" aria-describedby="clock-note">
                 <span id="sim-step-label">Step +1 second</span>
               </button>
               <button id="sim-step-minute" class="step-button" type="button" aria-describedby="clock-note">Step +1 min</button>
             </div>
-            <p class="clock-note" id="clock-note">Manual only. Speed sets the seconds advanced per step.</p>
+            <p class="clock-note" id="clock-note">Play advances one step every real second until you pause. Speed sets the seconds per step.</p>
           </div>
         </div>
       </section>
@@ -147,6 +180,18 @@
         </article>
       </section>
 
+      <div class="view-shell">
+        <nav class="view-nav" id="view-nav" aria-label="Board views">
+          <p class="view-nav-label">Views</p>
+          <button type="button" class="view-button is-active" id="view-button-board" data-view="view-board" aria-pressed="true">Flow Board</button>
+          <button type="button" class="view-button" id="view-button-queue" data-view="view-queue" aria-pressed="false">Queue <span class="view-count" id="view-count-queue"></span></button>
+          <button type="button" class="view-button" id="view-button-alerts" data-view="view-alerts" aria-pressed="false">Alerts <span class="view-count" id="view-count-alerts"></span></button>
+          <button type="button" class="view-button" id="view-button-analytics" data-view="view-analytics" aria-pressed="false">Analytics</button>
+          <button type="button" class="view-button is-hidden" id="view-button-emergency" data-view="view-emergency" aria-pressed="false">Emergency watch <span class="view-count view-count-danger" id="view-count-emergency"></span></button>
+          <button type="button" class="view-button" id="view-button-radar" data-view="view-radar" aria-pressed="false">Radar</button>
+        </nav>
+        <div class="view-stack">
+          <div class="app-view" id="view-board">
       <section class="board-layout" aria-label="Runway sequence and queues">
         <article class="ops-card runway-card" aria-labelledby="runway-title">
           <header class="ops-card-header">
@@ -155,6 +200,13 @@
           </header>
           <div class="runway-body">
             <p class="runway-closure-banner is-hidden" id="runway-closure-banner" aria-live="polite"></p>
+            <div class="runway-strip" id="runway-strip" aria-hidden="true">
+              <span class="runway-end runway-end-start" id="runway-end-start">09</span>
+              <span class="runway-centerline"></span>
+              <span class="runway-plane is-hidden" id="runway-plane">&#x2708;&#xFE0E;</span>
+              <span class="runway-end runway-end-finish" id="runway-end-finish">27</span>
+            </div>
+            <p class="runway-strip-caption" id="runway-strip-caption"></p>
             <div class="runway-now">
               <p class="slot-label">Current slot</p>
               <div class="runway-movement">
@@ -177,27 +229,6 @@
               </ol>
             </section>
           </div>
-        </article>
-
-        <article class="ops-card queue-card arrival-card" aria-labelledby="arrival-title">
-          <header class="ops-card-header">
-            <h2 id="arrival-title">Landing queue</h2>
-            <span class="queue-count" id="arrival-count">—</span>
-          </header>
-          <p class="reserve-legend"><span aria-hidden="true"></span> White tick marks fuel reserve</p>
-          <ol class="flight-list" id="arrival-queue" aria-label="Landing queue">
-            <li class="empty-state">Loading simulation snapshot…</li>
-          </ol>
-        </article>
-
-        <article class="ops-card queue-card departure-card" aria-labelledby="departure-title">
-          <header class="ops-card-header">
-            <h2 id="departure-title">Takeoff queue</h2>
-            <span class="queue-count" id="departure-count">—</span>
-          </header>
-          <ol class="flight-list" id="departure-queue" aria-label="Takeoff queue">
-            <li class="empty-state">Loading simulation snapshot…</li>
-          </ol>
         </article>
       </section>
 
@@ -224,7 +255,7 @@
           <article class="interaction-card" id="add-plane-panel" aria-labelledby="add-plane-title">
             <header class="interaction-card-heading">
               <h3 id="add-plane-title">Add flight</h3>
-              <p>Enter the flight details to add it to the board.</p>
+              <p>Enter the flight details, or fill them with random data, to add it to the board.</p>
             </header>
             <form id="add-plane-form" class="ops-form" novalidate>
               <div class="form-field">
@@ -263,7 +294,10 @@
                 <input id="add-plane-passengers" name="passengers" type="number" min="0" step="1" aria-describedby="add-plane-passengers-error">
                 <p class="field-error" id="add-plane-passengers-error"></p>
               </div>
-              <button class="form-submit primary-button" type="submit">Add flight</button>
+              <div class="add-plane-buttons">
+                <button class="form-submit" type="button" id="add-plane-random">🎲 Random data</button>
+                <button class="form-submit primary-button" type="submit">Add flight</button>
+              </div>
             </form>
           </article>
 
@@ -402,6 +436,19 @@
               <button type="button" class="form-submit" data-scenario="fuel">Fuel emergency (BA118)</button>
               <button type="button" class="form-submit" data-scenario="rush">Rush hour</button>
             </div>
+            <form id="random-traffic-form" class="ops-form random-traffic-form" novalidate>
+              <h4 class="form-field-wide">Random traffic</h4>
+              <div class="form-field">
+                <label for="random-traffic-count">Extra flights</label>
+                <input id="random-traffic-count" name="count" type="number" min="1" max="20" step="1" value="8" required aria-describedby="random-traffic-message">
+              </div>
+              <div class="form-field">
+                <label for="random-traffic-seed">Seed (blank for random)</label>
+                <input id="random-traffic-seed" name="seed" type="number" min="1" max="999999" step="1" aria-describedby="random-traffic-message">
+              </div>
+              <button type="submit" class="form-submit primary-button form-field-wide">Generate random traffic</button>
+              <p class="form-field-wide random-traffic-message" id="random-traffic-message" aria-live="polite"></p>
+            </form>
           </section>
 
           <section id="strategy-panel" class="interaction-card feature-panel is-hidden" aria-labelledby="strategy-title">
@@ -452,6 +499,240 @@
           </ul>
         </div>
       </details>
+          </div>
+
+          <section class="app-view is-hidden" id="view-queue" aria-labelledby="queue-view-title">
+            <header class="view-heading">
+              <h2 id="queue-view-title">Runway queue</h2>
+              <p id="queue-view-summary" aria-live="polite"></p>
+            </header>
+            <section class="queue-sim" id="queue-sim" aria-labelledby="queue-sim-title">
+              <div class="queue-sim-main">
+                <div class="queue-sim-head">
+                  <div>
+                    <h3 id="queue-sim-title">Live simulation</h3>
+                    <p class="queue-sim-clock"><time class="flight-code" id="qsim-time">--:--:--</time> <span class="status-chip status-neutral" id="qsim-state">Paused</span></p>
+                  </div>
+                  <div class="queue-sim-controls" id="qsim-controls">
+                    <button type="button" class="step-button play-button" id="qsim-play" aria-pressed="false">▶ Start</button>
+                    <div class="sim-speed-group" aria-label="Sim seconds per real second">
+                      <button type="button" class="sim-speed-button" data-qsim-speed="1" aria-pressed="false" title="1 sim second per real second">1x</button>
+                      <button type="button" class="sim-speed-button" data-qsim-speed="5" aria-pressed="false" title="5 sim seconds per real second">5x</button>
+                      <button type="button" class="sim-speed-button" data-qsim-speed="20" aria-pressed="false" title="20 sim seconds per real second">20x</button>
+                    </div>
+                    <button type="button" class="step-button queue-sim-reset" id="qsim-reset">Reset</button>
+                  </div>
+                </div>
+                <p class="queue-sim-note is-hidden" id="qsim-viewer-note">An Admin runs the simulation. This queue updates live while it runs.</p>
+                <div class="queue-sim-runway" aria-live="polite">
+                  <p class="queue-sim-label">On runway now</p>
+                  <p class="queue-sim-runway-flight" id="qsim-runway-flight">Runway clear</p>
+                  <div class="queue-sim-progress" aria-hidden="true"><span id="qsim-runway-fill"></span></div>
+                  <p class="queue-sim-next" id="qsim-runway-next">No movement scheduled</p>
+                </div>
+                <dl class="queue-sim-stats">
+                  <div><dt>Waiting</dt><dd class="flight-code" id="qsim-queued">0</dd></div>
+                  <div><dt>Landed</dt><dd class="flight-code" id="qsim-landed">0</dd></div>
+                  <div><dt>Departed</dt><dd class="flight-code" id="qsim-departed">0</dd></div>
+                  <div><dt>Joined</dt><dd class="flight-code" id="qsim-joined">0</dd></div>
+                </dl>
+                <form class="queue-sim-traffic" id="qsim-traffic" novalidate>
+                  <div class="form-field">
+                    <label for="qsim-random-count">Random flights</label>
+                    <input id="qsim-random-count" type="number" min="1" max="10" step="1" value="3" aria-describedby="qsim-traffic-message">
+                  </div>
+                  <button type="submit" class="form-submit">🎲 Add random flights</button>
+                  <label class="queue-sim-auto" for="qsim-auto">
+                    <input type="checkbox" id="qsim-auto">
+                    Auto traffic: 1 new flight every 3 SIM minutes while running
+                  </label>
+                  <p class="queue-sim-message" id="qsim-traffic-message" aria-live="polite"></p>
+                </form>
+              </div>
+              <div class="queue-sim-log-wrap">
+                <h4>Queue movements</h4>
+                <ol class="queue-sim-log" id="qsim-log" aria-label="Queue movements, newest first"></ol>
+              </div>
+            </section>
+            <form class="view-filters" id="queue-filters" novalidate>
+              <div class="form-field">
+                <label for="queue-search">Search flight</label>
+                <input id="queue-search" type="search" autocomplete="off" placeholder="e.g. AI203">
+              </div>
+              <div class="form-field">
+                <label for="queue-operation">Operation</label>
+                <select id="queue-operation">
+                  <option value="ALL">All</option>
+                  <option value="LAND">Landings</option>
+                  <option value="TAKEOFF">Takeoffs</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="queue-status">Status</label>
+                <select id="queue-status">
+                  <option value="ALL">All</option>
+                  <option value="EMERGENCY">Emergency</option>
+                  <option value="FUEL">Fuel risk</option>
+                  <option value="READY">OK / Ready</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="queue-sort">Sort by</label>
+                <select id="queue-sort">
+                  <option value="SEQUENCE">Runway sequence</option>
+                  <option value="WAIT">Longest wait</option>
+                  <option value="FUEL">Least fuel above reserve</option>
+                  <option value="ID">Flight ID</option>
+                </select>
+              </div>
+            </form>
+            <div class="queue-board">
+              <article class="ops-card queue-card arrival-card" aria-labelledby="arrival-title">
+                <header class="ops-card-header">
+                  <h2 id="arrival-title">Landing queue</h2>
+                  <span class="queue-count" id="arrival-count">—</span>
+                </header>
+                <p class="reserve-legend"><span aria-hidden="true"></span> White tick marks fuel reserve</p>
+                <ol class="flight-list" id="arrival-queue" aria-label="Landing queue">
+                  <li class="empty-state">Loading simulation snapshot…</li>
+                </ol>
+              </article>
+
+              <article class="ops-card queue-card departure-card" aria-labelledby="departure-title">
+                <header class="ops-card-header">
+                  <h2 id="departure-title">Takeoff queue</h2>
+                  <span class="queue-count" id="departure-count">—</span>
+                </header>
+                <ol class="flight-list" id="departure-queue" aria-label="Takeoff queue">
+                  <li class="empty-state">Loading simulation snapshot…</li>
+                </ol>
+              </article>
+              <section class="flight-detail-panel" id="queue-detail" aria-live="polite">
+                <p class="radar-detail-title">Flight details</p>
+                <p class="chart-note">Select a flight card to see its details.</p>
+              </section>
+            </div>
+          </section>
+
+          <section class="app-view is-hidden" id="view-alerts" aria-labelledby="alerts-view-title">
+            <header class="view-heading">
+              <h2 id="alerts-view-title">Alerts and advisories</h2>
+              <p>Sorted by severity. Staff can acknowledge alerts.</p>
+            </header>
+            <div class="alert-summary" id="alert-summary"></div>
+            <form class="view-filters" id="alert-filters" novalidate>
+              <div class="form-field">
+                <label for="alert-severity-filter">Severity</label>
+                <select id="alert-severity-filter">
+                  <option value="ALL">All</option>
+                  <option value="CRITICAL">Critical</option>
+                  <option value="WARNING">Warning</option>
+                  <option value="ADVISORY">Advisory (overdue takeoffs)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="alert-state-filter">Show</label>
+                <select id="alert-state-filter">
+                  <option value="ALL">All alerts</option>
+                  <option value="OPEN">Not acknowledged</option>
+                </select>
+              </div>
+              <button type="button" class="form-submit is-hidden" id="alert-ack-all">Acknowledge all shown</button>
+            </form>
+            <ul class="alert-list" id="alerts-view-list"></ul>
+          </section>
+
+          <section class="app-view is-hidden" id="view-analytics" aria-labelledby="analytics-view-title">
+            <header class="view-heading">
+              <h2 id="analytics-view-title">Operations analytics</h2>
+              <p>Live from the current schedule. Bars update as SIM time moves.</p>
+            </header>
+            <div class="chart-grid">
+              <article class="chart-card" aria-labelledby="chart-mix-title">
+                <h3 id="chart-mix-title">Queue mix</h3>
+                <ul class="bar-chart" id="chart-mix"></ul>
+              </article>
+              <article class="chart-card" aria-labelledby="chart-size-title">
+                <h3 id="chart-size-title">Aircraft size</h3>
+                <ul class="bar-chart" id="chart-size"></ul>
+              </article>
+              <article class="chart-card chart-card-wide" aria-labelledby="chart-wait-title">
+                <h3 id="chart-wait-title">Projected wait to slot, in runway order</h3>
+                <ul class="bar-chart" id="chart-wait"></ul>
+              </article>
+              <article class="chart-card" aria-labelledby="chart-margin-title">
+                <h3 id="chart-margin-title">Fuel margin above reserve at slot</h3>
+                <ul class="bar-chart" id="chart-margin"></ul>
+              </article>
+              <article class="chart-card" aria-labelledby="chart-strategy-title">
+                <h3 id="chart-strategy-title">Average projected wait by strategy</h3>
+                <ul class="bar-chart" id="chart-strategy"></ul>
+                <p class="chart-note" id="chart-strategy-note"></p>
+              </article>
+            </div>
+          </section>
+
+          <section class="app-view is-hidden" id="view-emergency" aria-labelledby="emergency-view-title">
+            <header class="view-heading">
+              <h2 id="emergency-view-title">Emergency watch</h2>
+              <p>Landings ordered by how much fuel will be left above reserve at their slot.</p>
+            </header>
+            <div class="watch-kpis">
+              <article class="kpi-card"><p class="kpi-label">Critical</p><p class="kpi-value status-mayday" id="watch-critical">0</p></article>
+              <article class="kpi-card"><p class="kpi-label">Warning</p><p class="kpi-value status-warn" id="watch-warning">0</p></article>
+              <article class="kpi-card"><p class="kpi-label">Lowest margin</p><p class="kpi-value" id="watch-lowest">—</p></article>
+              <article class="kpi-card"><p class="kpi-label">Declared emergencies</p><p class="kpi-value" id="watch-declared">0</p></article>
+            </div>
+            <div class="view-table-wrap">
+              <table class="view-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Flight</th>
+                    <th scope="col">Size</th>
+                    <th scope="col">Slot</th>
+                    <th scope="col">Fuel now</th>
+                    <th scope="col">Fuel at slot</th>
+                    <th scope="col">Reserve</th>
+                    <th scope="col">Margin</th>
+                    <th scope="col">Alternate</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="watch-table-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="app-view is-hidden" id="view-radar" aria-labelledby="radar-view-title">
+            <header class="view-heading">
+              <h2 id="radar-view-title">Approach radar</h2>
+              <p>Arrivals sit closer to the centre as their slot gets nearer. Rings are 15, 30, 45 and 60 minutes. Select a flight for details.</p>
+            </header>
+            <div class="radar-layout">
+              <div class="radar-scope" id="radar-scope">
+                <span class="radar-ring radar-ring-1"></span>
+                <span class="radar-ring radar-ring-2"></span>
+                <span class="radar-ring radar-ring-3"></span>
+                <span class="radar-ring radar-ring-4"></span>
+                <span class="radar-sweep" aria-hidden="true"></span>
+                <span class="radar-runway" aria-hidden="true"></span>
+                <div id="radar-blips"></div>
+              </div>
+              <div class="radar-side">
+                <section class="radar-detail" id="radar-detail" aria-live="polite">
+                  <h3>Selected flight</h3>
+                  <p class="chart-note">Select a blip or a departure.</p>
+                </section>
+                <section aria-labelledby="radar-ground-title">
+                  <h3 id="radar-ground-title">On the ground</h3>
+                  <ul class="radar-ground" id="radar-ground"></ul>
+                </section>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
       <section class="audit-panel role-panel is-hidden" id="audit-panel" aria-labelledby="audit-title">
         <header class="role-panel-heading">
           <div>
@@ -487,6 +768,8 @@
   <script src="js/auth/session.js"></script>
   <script src="js/data/store.js"></script>
   <script src="js/operations.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/simulator.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
