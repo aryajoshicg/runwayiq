@@ -113,10 +113,17 @@ RunwayIQ.getOrdinaryScore = function getOrdinaryScore(flight, simTimeSec, startS
 };
 
 RunwayIQ.compareCandidates = function compareCandidates(a, b) {
+  var tiers = RunwayIQ.CONFIG.PRIORITY_TIERS;
+  var reserveLossDifference = (a.reserveLossCount || 0) - (b.reserveLossCount || 0);
+  // An overdue takeoff is a fairness rule, not a safety rule. It must not take
+  // a slot that would push a landing below reserve.
+  if (a.tierRank <= tiers.OVERWAIT_TAKEOFF && b.tierRank <= tiers.OVERWAIT_TAKEOFF &&
+      reserveLossDifference !== 0) {
+    return reserveLossDifference;
+  }
   if (a.tierRank !== b.tierRank) {
     return b.tierRank - a.tierRank;
   }
-  var reserveLossDifference = (a.reserveLossCount || 0) - (b.reserveLossCount || 0);
   if (reserveLossDifference !== 0) {
     return reserveLossDifference;
   }

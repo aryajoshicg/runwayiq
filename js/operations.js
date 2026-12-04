@@ -790,16 +790,21 @@ RunwayIQ.renderStrategyComparison = function renderStrategyComparison() {
   var value;
   var comparableValue;
   var badge;
+  var allTied;
   var i;
   var j;
   for (j = 0; j < metrics.length; j++) {
     best[j] = null;
+    allTied = true;
     for (i = 0; i < rows.length; i++) {
       value = RunwayIQ.strategyMetricValue(rows[i], metrics[j]);
+      if (i > 0 && value !== RunwayIQ.strategyMetricValue(rows[0], metrics[j])) allTied = false;
       if (value !== null && (best[j] === null || (metrics[j].higher ? value > best[j] : value < best[j]))) {
         best[j] = value;
       }
     }
+    // A badge on every row tells the reader nothing, so skip columns where all strategies tie.
+    if (allTied) best[j] = null;
   }
   document.querySelector("#strategy-verdict").textContent = RunwayIQ.getStrategyVerdict(rows);
   tbody.textContent = "";

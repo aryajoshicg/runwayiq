@@ -1,4 +1,4 @@
-# RunwayIQ - Stage 4
+# RunwayIQ - Stage 4.1
 
 RunwayIQ is a course project built with HTML, CSS, and plain JavaScript. Stage 0 established the Flow Board and demo sign-in; Stage 1 added a deterministic scheduling engine; Stage 2 presented it as a responsive operations board; Stage 3 added temporary demo roles; Stage 4 adds role-gated flight actions and explanations. All flight data is synthetic. There is no live feed, password authentication, browser storage, or build tooling.
 
@@ -21,35 +21,27 @@ RunwayIQ answers one question: **with one shared runway, who should go next, and
 | 1 | Deterministic scheduling engine, fuel rules, and terminal demo | Done, committed |
 | 2 | Responsive Flow Board driven by the engine | Done, committed |
 | 3 | Demo roles and session audit | Done, committed |
-| 4 | Flight actions, alerts, and "Why this slot?" | Review pending, uncommitted |
-| 4.1 | Polish round (see "In progress" below) | In progress |
+| 4 | Flight actions, alerts, "Why this slot?", scenarios, strategy comparison, and redesigned board | Done, committed |
+| 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed |
 
 ## Remaining work and how to do it
 
 Each item lists the files to touch, the steps, and how to know it's done. Respect the project rules in [`docs/decisions.md`](docs/decisions.md). Record any new decision there.
 
-### In progress (Stage 4.1 polish)
+### Done in Stage 4.1
 
-These are being worked on now. Check them off when they land.
+- [x] **Strategy comparison is honest and meaningful.** Scheduler bugs fixed: the score now accounts for wake gaps and slot length, and readiness follows the projected runway timeline. An overdue takeoff can no longer take a slot that would push a landing below reserve. The table shows fuel margin, landings below reserve, priority wait, and runway clearance time. "Best" badges appear only where strategies differ, and the verdict line is generated from the numbers.
+- [x] **"Why this slot?" in plain language.** It shows the tier first, then a bar per score component, then a sentence comparing the flight with its neighbour.
+- [x] **Alerts** are sorted by severity, each has its own Acknowledge button, and events stay out of the alert list.
+- [x] **Audit log** collapses consecutive clock steps into one row, newest first.
+- [x] **Add flight form** hides the fuel fields for takeoffs and shows inline field errors.
+- [x] **Mobile:** tabbed operations tools, a dismissible toast, an "Overdue" chip, and a fuel-bar legend.
 
-- [ ] **Strategy comparison is honest and meaningful.** In the baseline, RunwayIQ tied or lost to FIFO on wait times. Check `engine/priority.js` weights and `engine/comparator.js`. Fix real algorithm problems only; don't tune the numbers just to win. Add the metrics a fuel-aware strategy should win on: minimum fuel margin at the slot, landings below reserve, and emergency wait. Highlight the best value per column and add a one-line verdict.
-- [ ] **"Why this slot?" in plain language.** Show the tier first, then a bar per score component, then one sentence comparing the flight with its neighbour in the queue.
-- [ ] **Alerts:** sort by severity, keep events (such as a go-around) out of the alert list, and give each alert its own Acknowledge button.
-- [ ] **Audit log:** collapse consecutive clock steps into one row and show newest entries first.
-- [ ] **Add flight form:** hide the fuel fields for takeoffs and add inline field errors.
-- [ ] **Mobile:** put the operations tools into tabs, fix the toast overflow, add the "Overdue" chip and the fuel-bar legend.
+**Known limit (honest result):** in **Fuel emergency (BA118)**, BA118 is still about 3 minutes below reserve at touchdown under every strategy. LH760 holds the runway until 14:00:48, and the Heavy → Medium wake gap pushes the earliest possible slot to 14:03. No ordering can avoid this. RunwayIQ's win in that scenario is protecting the *next* landing: AI203 lands at reserve instead of 6 minutes below it, which costs the overdue takeoff UK811 about 10 minutes.
 
-### 1. Commit Stage 4
+### 1. Next: re-check the strategy story in Rush hour
 
-Stage 4 currently exists only in the working tree.
-
-```sh
-# from the project root, after the tests below pass
-git add -A
-git commit -m "stage-4: flight actions, alerts, explanations, scenarios, redesigned board"
-```
-
-**Done when:** `git status` is clean and the history reads stage-0 … stage-4.
+In Rush hour, RunwayIQ schedules all 17 flights with no diversions, but FIFO clears the runway about 30 minutes sooner after diverting 4 flights. Decide which trade-off the demo should present. If the wait times are unacceptable, look at `CONFIG.PRIORITY_WEIGHTS` in `engine/config.js` with a test per change in `tests/board-state.test.js`. Don't tune the weights only to win the comparison.
 
 ### 2. Runway closures (planned and emergency)
 
@@ -171,6 +163,7 @@ The demo prints the baseline schedule, fuel evaluations at 14:00, and a comparis
 cat engine/{config,utils,fuel,priority,scheduler,comparator,traffic,baseline}.js tests/{assert,stage1.test}.js | node
 cat engine/{config,utils,fuel,priority,scheduler}.js tests/edge-cases.js | node
 cat engine/{config,utils,fuel,priority,scheduler,comparator,baseline,board-state}.js tests/{assert,board-state.test}.js | node
+cat engine/{config,utils}.js js/data/store.js tests/{assert,audit.test}.js | node
 ```
 
 ## What is included

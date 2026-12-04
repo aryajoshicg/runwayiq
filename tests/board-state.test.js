@@ -95,4 +95,15 @@ test("strategy metrics distinguish at reserve, below reserve and priority wait",
   assertEqual(empty.makespanMin, 0, "no pending runway clearance time");
 });
 
+test("overdue takeoff yields when it would push a landing below reserve", function () {
+  var tiers = RunwayIQ.CONFIG.PRIORITY_TIERS;
+  var takeoff = { id: "UK811", tierRank: tiers.OVERWAIT_TAKEOFF, reserveLossCount: 1, score: 9000, requestTimeSec: 0 };
+  var landing = { id: "AI203", tierRank: tiers.NORMAL, reserveLossCount: 0, score: 10, requestTimeSec: 60 };
+  var fuelEmergency = { id: "BA118", tierRank: tiers.MAYDAY_FUEL, reserveLossCount: 2, score: 0, requestTimeSec: 120 };
+  var safeTakeoff = { id: "EK501", tierRank: tiers.OVERWAIT_TAKEOFF, reserveLossCount: 0, score: 0, requestTimeSec: 0 };
+  assert(RunwayIQ.compareCandidates(landing, takeoff) < 0, "landing at reserve goes before the overdue takeoff");
+  assert(RunwayIQ.compareCandidates(fuelEmergency, landing) < 0, "MAYDAY FUEL still beats routine traffic");
+  assert(RunwayIQ.compareCandidates(safeTakeoff, landing) < 0, "an overdue takeoff that harms no landing keeps its priority");
+});
+
 reportTests();
