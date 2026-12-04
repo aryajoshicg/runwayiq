@@ -6,71 +6,123 @@
   <title>RunwayIQ - Flow Board</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-  <header class="site-header">
+<body class="board-page">
+  <header class="site-header board-header">
     <div class="brand">
       <p class="brand-name">RunwayIQ</p>
-      <p class="brand-tagline">Flow Board</p>
+      <p class="brand-tagline">Flow Board <span class="demo-tag">Simulation</span></p>
     </div>
-    <nav class="site-nav">
+    <nav class="site-nav" aria-label="Main navigation">
       <ul>
-        <li><a href="index.html" class="active-link">Flow Board</a></li>
+        <li><a href="index.html" class="active-link" aria-current="page">Flow Board</a></li>
         <li><a href="login.html">Sign In</a></li>
       </ul>
     </nav>
   </header>
 
-  <main class="page-main">
-    <section class="page-intro">
-      <h1>Flow Board</h1>
-      <p class="muted-text">Track landing, runway, and departure flow from one board.</p>
-    </section>
-
-    <section class="board-section">
-      <div class="board-grid">
-        <article class="board-card">
-          <header class="card-header">
-            <h2>Landing</h2>
-          </header>
-          <div class="card-body">
-            <p class="empty-state">No landing items yet.</p>
-          </div>
-        </article>
-
-        <article class="board-card">
-          <header class="card-header">
-            <h2>Runway 09/27</h2>
-          </header>
-          <div class="card-body">
-            <p class="empty-state">No runway items yet.</p>
-          </div>
-        </article>
-
-        <article class="board-card">
-          <header class="card-header">
-            <h2>Departure</h2>
-          </header>
-          <div class="card-body">
-            <p class="empty-state">No departure items yet.</p>
-          </div>
-        </article>
+  <main class="page-main board-main">
+    <section class="board-heading" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Runway 09 / 27 <span class="eyebrow-divider">/</span> Simulation</p>
+        <h1 id="page-title">Flow Board</h1>
+        <p class="board-intro">Arrival and departure sequence at a glance.</p>
+      </div>
+      <div class="sim-controls">
+        <div class="sim-clock">
+          <span class="sim-label">Sim time</span>
+          <time id="sim-time" class="flight-code" aria-live="polite">--:--:--</time>
+        </div>
+        <button id="sim-step" class="step-button" type="button" aria-label="Advance simulation by one second">
+          <span aria-hidden="true">+</span> 1 sim second
+        </button>
       </div>
     </section>
 
-    <section class="panel-section">
-      <article class="panel-card">
-        <header class="card-header">
-          <h2>Analysis Panel</h2>
-        </header>
-        <div class="card-body">
-          <p class="empty-state">Analysis details will appear here in a later stage.</p>
-        </div>
+    <section class="kpi-row" aria-label="Queue summary">
+      <article class="kpi-card">
+        <p class="kpi-label">Queue</p>
+        <p class="kpi-value"><span id="kpi-queue">—</span><span class="kpi-unit">flights</span></p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Average wait</p>
+        <p class="kpi-value"><span id="kpi-average">—</span></p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Longest wait</p>
+        <p class="kpi-value"><span id="kpi-maximum">—</span></p>
+      </article>
+      <article class="kpi-card kpi-alert-card">
+        <p class="kpi-label">Active alerts</p>
+        <p class="kpi-value"><span id="kpi-alerts">—</span><span class="kpi-unit">items</span></p>
       </article>
     </section>
+
+    <section class="board-layout" aria-label="Runway queues and current slot">
+      <article class="ops-card queue-card" aria-labelledby="arrival-title">
+        <header class="ops-card-header">
+          <div>
+            <p class="section-index">Arrivals</p>
+            <h2 id="arrival-title">Landing queue</h2>
+          </div>
+          <span class="queue-count" id="arrival-count">—</span>
+        </header>
+        <ol class="flight-list" id="arrival-queue" aria-label="Landing queue">
+          <li class="empty-state">Loading simulation snapshot…</li>
+        </ol>
+      </article>
+
+      <article class="ops-card runway-card" aria-labelledby="runway-title">
+        <header class="ops-card-header">
+          <div>
+            <p class="section-index">Runway 09 / 27</p>
+            <h2 id="runway-title">Runway sequence</h2>
+          </div>
+          <span id="runway-state" class="runway-state status-warn">Loading</span>
+        </header>
+        <div class="runway-body">
+          <div class="runway-strip" aria-label="Runway 09 to 27" role="img">
+            <span>09</span><span class="runway-centerline" aria-hidden="true"></span><span>27</span>
+          </div>
+          <div class="runway-now">
+            <p class="slot-label">Current slot</p>
+            <p class="runway-flight flight-code" id="runway-flight">—</p>
+            <p class="runway-slot flight-code" id="runway-slot">--:-- – --:--</p>
+            <p class="countdown-line"><span class="countdown-dot" aria-hidden="true"></span><span id="runway-countdown">Waiting for snapshot</span></p>
+          </div>
+          <div class="runway-next-block">
+            <p class="slot-label">Next up</p>
+            <p class="runway-next" id="runway-next">Waiting for sequence</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="ops-card queue-card" aria-labelledby="departure-title">
+        <header class="ops-card-header">
+          <div>
+            <p class="section-index">Departures</p>
+            <h2 id="departure-title">Takeoff queue</h2>
+          </div>
+          <span class="queue-count" id="departure-count">—</span>
+        </header>
+        <ol class="flight-list" id="departure-queue" aria-label="Takeoff queue">
+          <li class="empty-state">Loading simulation snapshot…</li>
+        </ol>
+      </article>
+    </section>
+
+    <p class="board-message" id="board-message" role="status" aria-live="polite">Loading the deterministic Stage 2 snapshot.</p>
+    <footer class="board-footer">
+      <span>Simulation data <span class="footer-separator">/</span> Not live operations</span>
+    </footer>
   </main>
 
-  <footer class="site-footer">
-    <p>RunwayIQ Stage 0 - Static Flow Board Shell</p>
-  </footer>
+  <script src="engine/config.js"></script>
+  <script src="engine/utils.js"></script>
+  <script src="engine/fuel.js"></script>
+  <script src="engine/priority.js"></script>
+  <script src="engine/scheduler.js"></script>
+  <script src="engine/baseline.js"></script>
+  <script src="engine/board-state.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

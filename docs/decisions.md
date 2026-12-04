@@ -25,3 +25,11 @@
 - Preserve an existing runway slot exactly as given. Round new slot starts up to a whole minute, enforce configured wake gaps and durations, and use a priority tier before strategy-specific ordering.
 - Model fuel reserves as 45 minutes for Light and 30 minutes for other wake classes. When a landing can no longer be scheduled at/above reserve, divert only if the alternate remains reachable with reserve; otherwise surface MAYDAY FUEL and schedule it as an emergency case when a slot is available.
 - Treat Stage 1 as a teaching and comparison model, not software for real runway operations.
+
+## Stage 2 board decisions
+
+- Keep the existing Sign In navigation and Stage 0 demo page. Replace the empty board shell with three semantic areas in desktop order: landing queue, runway sequence, takeoff queue.
+- Show the Stage 1 baseline as a deterministic simulation snapshot. Label it clearly as simulation data; do not imply a live feed.
+- Advance the simulated clock only through a manual button that adds one sim second. Do not add an automatic timer.
+- Use a responsive card layout, readable text labels with status colors, visible keyboard focus, and a CSS-only runway strip. Keep the board and sign-in styling separate through board-scoped CSS.
+- Keep Stage 2 limited to the board view and manual clock step; do not add later-stage features such as persistence, live APIs, or strategy controls.
