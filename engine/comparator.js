@@ -39,7 +39,8 @@ RunwayIQ.compareStrategies = function compareStrategies(flights, options) {
   for (i = 0; i < flights.length; i++) {
     flight = flights[i];
     if (RunwayIQ.arrayIncludes(excludedIds, flight.id)) continue;
-    earliestStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, opts.simTimeSec);
+    earliestStart = RunwayIQ.getEarliestStartWithClosures(flight, lastSlot, opts.simTimeSec, opts.closures || [], existingSlots);
+    if (earliestStart === null) earliestStart = opts.simTimeSec;
     if (RunwayIQ.getPriorityTier(flight, opts.simTimeSec, earliestStart).name !== "NORMAL") {
       priorityIds.push(flight.id);
     }
@@ -50,6 +51,7 @@ RunwayIQ.compareStrategies = function compareStrategies(flights, options) {
     result = RunwayIQ.scheduleFlights(flights, {
       simTimeSec: opts.simTimeSec,
       existingSlots: existingSlots,
+      closures: opts.closures || [],
       strategy: strategy
     });
     schedule = result.schedule;

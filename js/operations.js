@@ -1,5 +1,5 @@
 /*
- * Stage 4 operation state and scheduling glue. All state is in memory and all
+ * Stage 4+ operation state and scheduling glue. All state is in memory and all
  * runway bookings still come from the Stage 1 scheduler.
  */
 var RunwayIQ = RunwayIQ || {};
@@ -11,6 +11,8 @@ RunwayIQ.initializeOperations = function initializeOperations(flights, simTimeSe
   var scheduleResult = RunwayIQ.scheduleFlights(copiedFlights, {
     simTimeSec: simTimeSec,
     existingSlots: existingSlots,
+    closures: [],
+    overrides: [],
     strategy: "RUNWAYIQ",
     requireDiversionApproval: true
   });
@@ -20,12 +22,16 @@ RunwayIQ.initializeOperations = function initializeOperations(flights, simTimeSe
   for (i = 0; i < existingSlots.length; i++) {
     usedIds.push(existingSlots[i].id || existingSlots[i].flightId);
   }
+  RunwayIQ.BOARD_RUNWAY_DIRECTION = RunwayIQ.CONFIG.DEFAULT_RUNWAY_DIRECTION || "09";
   RunwayIQ.OP_STATE = {
     flights: copiedFlights,
     scheduleResult: scheduleResult,
     usedFlightIds: usedIds,
     alerts: [],
     pendingDiversions: [],
+    closures: [],
+    nextClosureId: 1,
+    overrides: [],
     speed: 1
   };
   RunwayIQ.applyOperationSchedule(scheduleResult);
@@ -72,6 +78,20 @@ RunwayIQ.hasOperationReason = function hasOperationReason(reason) {
     if (character !== " " && character !== "\t" && character !== "\n" && character !== "\r") return true;
   }
   return false;
+};
+
+RunwayIQ.isAlphanumericUpper = function isAlphanumericUpper(text) {
+  var allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  var i;
+  if (typeof text !== "string" || text === "") return false;
+  for (i = 0; i < text.length; i++) {
+    if (allowed.indexOf(text[i]) < 0) return false;
+  }
+  return true;
+};
+
+RunwayIQ.isWholeNumber = function isWholeNumber(num) {
+  return typeof num === "number" && !isNaN(num) && isFinite(num) && num % 1 === 0;
 };
 
 RunwayIQ.refreshOperationAlerts = function refreshOperationAlerts(simTimeSec, boardAlerts) {
@@ -155,15 +175,40 @@ RunwayIQ.getOperationQueue = function getOperationQueue(simTimeSec) {
   return { flights: pendingFlights, lockedSlots: lockedSlots, lockedIds: lockedIds };
 };
 
+RunwayIQ.pruneOperationOverrides = function pruneOperationOverrides(pendingFlights) {
+  var state = RunwayIQ.OP_STATE;
+  var pendingIds = [];
+  var kept = [];
+  var i;
+  var rule;
+  if (!state || !state.overrides) return;
+  for (i = 0; i < pendingFlights.length; i++) {
+    pendingIds.push(pendingFlights[i].id);
+  }
+  for (i = 0; i < state.overrides.length; i++) {
+    rule = state.overrides[i];
+    if (pendingIds.indexOf(rule.earlierId) >= 0 && pendingIds.indexOf(rule.laterId) >= 0) {
+      kept.push(rule);
+    }
+  }
+  state.overrides = kept;
+};
+
 RunwayIQ.replanOperations = function replanOperations(simTimeSec, takeNextId) {
+  var state = RunwayIQ.OP_STATE;
   var queue = RunwayIQ.getOperationQueue(simTimeSec);
-  var result = RunwayIQ.scheduleFlights(queue.flights, {
+  var result;
+  var next;
+  RunwayIQ.pruneOperationOverrides(queue.flights);
+  result = RunwayIQ.scheduleFlights(queue.flights, {
     simTimeSec: simTimeSec,
     existingSlots: queue.lockedSlots,
+    closures: state.closures,
+    overrides: state.overrides,
     strategy: "RUNWAYIQ",
     requireDiversionApproval: true
   });
-  var next = result.schedule[queue.lockedSlots.length];
+  next = result.schedule[queue.lockedSlots.length];
   if (takeNextId && (!next || next.id !== takeNextId)) {
     return { ok: false, message: next ? next.id + " has the next slot under engine priority." : "No next slot is available." };
   }
@@ -200,10 +245,7 @@ RunwayIQ.removeOperationFlight = function removeOperationFlight(flightId) {
 
 RunwayIQ.isUniqueOperationFlightId = function isUniqueOperationFlightId(id) {
   var i;
-  if (typeof id !== "string" || id === "") return false;
-  for (i = 0; i < id.length; i++) {
-    if (!/[A-Z0-9]/.test(id[i])) return false;
-  }
+  if (!RunwayIQ.isAlphanumericUpper(id)) return false;
   for (i = 0; i < RunwayIQ.OP_STATE.usedFlightIds.length; i++) {
     if (RunwayIQ.OP_STATE.usedFlightIds[i] === id) return false;
   }
@@ -212,7 +254,7 @@ RunwayIQ.isUniqueOperationFlightId = function isUniqueOperationFlightId(id) {
 
 RunwayIQ.parseOperationInteger = function parseOperationInteger(value, minimum) {
   var parsed = Number(value);
-  if (typeof value !== "string" || value.trim() === "" || !Number.isSafeInteger(parsed) || parsed < minimum) return null;
+  if (typeof value !== "string" || value.trim() === "" || !RunwayIQ.isWholeNumber(parsed) || parsed < minimum) return null;
   return parsed;
 };
 
@@ -223,8 +265,9 @@ RunwayIQ.addOperationFlight = function addOperationFlight(input, simTimeSec) {
   var fuel;
   var alternate;
   var passengers;
+  var id;
   if (RunwayIQ.OP_STATE === null) return { ok: false, message: "Operations are not initialized." };
-  var id = typeof input.id === "string" ? input.id.trim().toUpperCase() : "";
+  id = typeof input.id === "string" ? input.id.trim().toUpperCase() : "";
   if (!RunwayIQ.isUniqueOperationFlightId(id)) {
     return { ok: false, message: "Enter a unique flight ID using uppercase letters and numbers." };
   }
@@ -275,8 +318,8 @@ RunwayIQ.declareOperationEmergency = function declareOperationEmergency(flightId
   var slot = RunwayIQ.findOperationSlot(flightId);
   var currentRank;
   var newRank;
-  if (flight === null || slot === null) return { ok: false, message: "That flight is not in the current sequence." };
-  if (slot.endSec <= simTimeSec) return { ok: false, message: "Completed flights cannot receive a new declaration." };
+  if (flight === null) return { ok: false, message: "That flight is not in the current queue." };
+  if (slot !== null && slot.endSec <= simTimeSec) return { ok: false, message: "Completed flights cannot receive a new declaration." };
   if (type !== "MAYDAY" && type !== "MEDICAL") return { ok: false, message: "Choose MAYDAY or MEDICAL." };
   if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for the declaration." };
   currentRank = RunwayIQ.emergencyRank(flight.emergencyType);
@@ -311,9 +354,9 @@ RunwayIQ.divertOperationFlight = function divertOperationFlight(flightId, reason
   var flight = RunwayIQ.findOperationFlight(flightId);
   var slot = RunwayIQ.findOperationSlot(flightId);
   var currentFuel;
-  if (flight === null || slot === null) return { ok: false, message: "That flight is not in the current sequence." };
+  if (flight === null) return { ok: false, message: "That flight is not in the current queue." };
   if (flight.operation !== "LAND") return { ok: false, message: "Only a landing flight can divert." };
-  if (slot.startSec <= simTimeSec) return { ok: false, message: "Only a waiting landing can divert in this demo." };
+  if (slot !== null && slot.startSec <= simTimeSec) return { ok: false, message: "Only a waiting landing can divert in this demo." };
   if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for the diversion." };
   currentFuel = RunwayIQ.getFuelAtSimTime(flight, simTimeSec);
   if (!RunwayIQ.canDivert(flight, currentFuel)) return { ok: false, message: "Diversion is not reachable with reserve from current fuel." };
@@ -339,6 +382,221 @@ RunwayIQ.confirmTakeNext = function confirmTakeNext(flightId, reason, simTimeSec
   return { ok: true, action: "confirm take next", targetId: flightId, reason: reason, message: flightId + " holds the next slot under engine priority." };
 };
 
+RunwayIQ.cancelOperationDeparture = function cancelOperationDeparture(flightId, reason, simTimeSec) {
+  var flight = RunwayIQ.findOperationFlight(flightId);
+  var slot = RunwayIQ.findOperationSlot(flightId);
+  if (flight === null) return { ok: false, message: "That flight is not in the current queue." };
+  if (flight.operation !== "TAKEOFF") return { ok: false, message: "Only a waiting departure can be cancelled." };
+  if (slot !== null && slot.startSec <= simTimeSec) return { ok: false, message: "Active or completed departures cannot be cancelled." };
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason to cancel the departure." };
+  RunwayIQ.removeOperationFlight(flightId);
+  RunwayIQ.replanOperations(simTimeSec);
+  return { ok: true, action: "cancel departure", targetId: flightId, reason: reason, message: flightId + " departure cancelled and removed from queue." };
+};
+
+RunwayIQ.removeOverridePair = function removeOverridePair(overrides, firstId, secondId) {
+  var kept = [];
+  var i;
+  var rule;
+  for (i = 0; i < overrides.length; i++) {
+    rule = overrides[i];
+    if ((rule.earlierId === firstId && rule.laterId === secondId) ||
+        (rule.earlierId === secondId && rule.laterId === firstId)) {
+      continue;
+    }
+    kept.push(rule);
+  }
+  return kept;
+};
+
+RunwayIQ.moveOperationOverride = function moveOperationOverride(flightId, direction, reason, simTimeSec) {
+  var queued = RunwayIQ.getQueuedFlightIds();
+  var index = queued.indexOf(flightId);
+  var neighborIndex;
+  var neighborId;
+  var earlierId;
+  var laterId;
+  var flight;
+  var neighbor;
+  if (index < 0) return { ok: false, message: "Select a queued flight to override." };
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for the sequence override." };
+  neighborIndex = direction === "UP" ? index - 1 : index + 1;
+  if (neighborIndex < 0 || neighborIndex >= queued.length) {
+    return {
+      ok: false,
+      message: direction === "UP" ? flightId + " is already first in the pending queue." : flightId + " is already last in the pending queue."
+    };
+  }
+  neighborId = queued[neighborIndex];
+  flight = RunwayIQ.findOperationFlight(flightId);
+  neighbor = RunwayIQ.findOperationFlight(neighborId);
+  if (direction === "UP" && neighbor && (neighbor.emergencyType === "MAYDAY" || neighbor.emergencyType === "MEDICAL")) {
+    return { ok: false, message: neighborId + " holds a declared emergency and cannot be moved back." };
+  }
+  if (direction === "DOWN" && flight && (flight.emergencyType === "MAYDAY" || flight.emergencyType === "MEDICAL")) {
+    return { ok: false, message: flightId + " holds a declared emergency and keeps priority." };
+  }
+  earlierId = direction === "UP" ? flightId : neighborId;
+  laterId = direction === "UP" ? neighborId : flightId;
+  RunwayIQ.OP_STATE.overrides = RunwayIQ.removeOverridePair(RunwayIQ.OP_STATE.overrides, earlierId, laterId);
+  RunwayIQ.OP_STATE.overrides.push({
+    earlierId: earlierId,
+    laterId: laterId,
+    overrideFlightId: flightId,
+    reason: reason
+  });
+  RunwayIQ.replanOperations(simTimeSec);
+  return {
+    ok: true,
+    action: direction === "UP" ? "override earlier" : "override later",
+    targetId: flightId,
+    reason: reason,
+    message: flightId + " moved " + (direction === "UP" ? "ahead of " : "behind ") + neighborId + "."
+  };
+};
+
+RunwayIQ.getActiveOrUpcomingClosures = function getActiveOrUpcomingClosures(simTimeSec) {
+  var closures = RunwayIQ.OP_STATE ? RunwayIQ.OP_STATE.closures : [];
+  var list = [];
+  var i;
+  var c;
+  var endLimit;
+  for (i = 0; i < closures.length; i++) {
+    c = closures[i];
+    endLimit = typeof c.endSec === "number" ? c.endSec : Infinity;
+    if (endLimit > simTimeSec) list.push(c);
+  }
+  return list;
+};
+
+RunwayIQ.addPlannedClosure = function addPlannedClosure(startOffsetMinText, durationMinText, reason, simTimeSec) {
+  var offsetMin = RunwayIQ.parseOperationInteger(String(startOffsetMinText), 0);
+  var durationMin = RunwayIQ.parseOperationInteger(String(durationMinText), 1);
+  var startSec;
+  var endSec;
+  var closure;
+  if (offsetMin === null) return { ok: false, message: "Closure start offset must be 0 or more minutes." };
+  if (durationMin === null) return { ok: false, message: "Closure duration must be at least 1 minute." };
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for the planned closure." };
+  startSec = RunwayIQ.ceilToMinute(simTimeSec) + offsetMin * 60;
+  endSec = startSec + durationMin * 60;
+  closure = {
+    id: "CL-" + RunwayIQ.OP_STATE.nextClosureId,
+    kind: "PLANNED",
+    startSec: startSec,
+    endSec: endSec,
+    reason: reason
+  };
+  RunwayIQ.OP_STATE.nextClosureId += 1;
+  RunwayIQ.OP_STATE.closures.push(closure);
+  RunwayIQ.replanOperations(simTimeSec);
+  return {
+    ok: true,
+    action: "planned closure",
+    targetId: RunwayIQ.formatSlotClock(startSec) + "–" + RunwayIQ.formatSlotClock(endSec),
+    reason: reason,
+    message: "Planned closure scheduled from " + RunwayIQ.formatSlotClock(startSec) + " to " + RunwayIQ.formatSlotClock(endSec) + "."
+  };
+};
+
+RunwayIQ.emergencyCloseRunway = function emergencyCloseRunway(reason, simTimeSec) {
+  var closures = RunwayIQ.OP_STATE.closures;
+  var i;
+  var c;
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for emergency closure." };
+  for (i = 0; i < closures.length; i++) {
+    c = closures[i];
+    if (c.kind === "EMERGENCY" && c.endSec === null) {
+      return { ok: false, message: "An emergency runway closure is already active." };
+    }
+  }
+  closures.push({
+    id: "CL-" + RunwayIQ.OP_STATE.nextClosureId,
+    kind: "EMERGENCY",
+    startSec: simTimeSec,
+    endSec: null,
+    reason: reason
+  });
+  RunwayIQ.OP_STATE.nextClosureId += 1;
+  RunwayIQ.replanOperations(simTimeSec);
+  return {
+    ok: true,
+    action: "emergency close",
+    targetId: "Runway " + (RunwayIQ.BOARD_RUNWAY_DIRECTION || "09"),
+    reason: reason,
+    message: "Emergency runway closure active from " + RunwayIQ.formatSlotClock(simTimeSec) + "."
+  };
+};
+
+RunwayIQ.reopenRunway = function reopenRunway(reason, simTimeSec) {
+  var closures = RunwayIQ.OP_STATE.closures;
+  var updated = [];
+  var changed = false;
+  var i;
+  var c;
+  var endLimit;
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason to reopen the runway." };
+  for (i = 0; i < closures.length; i++) {
+    c = closures[i];
+    endLimit = typeof c.endSec === "number" ? c.endSec : Infinity;
+    if (endLimit <= simTimeSec) {
+      updated.push(c);
+      continue;
+    }
+    if (c.startSec <= simTimeSec) {
+      c.endSec = simTimeSec;
+      updated.push(c);
+      changed = true;
+    } else {
+      changed = true;
+    }
+  }
+  if (!changed) return { ok: false, message: "No active or upcoming closure to reopen." };
+  RunwayIQ.OP_STATE.closures = updated;
+  RunwayIQ.replanOperations(simTimeSec);
+  return {
+    ok: true,
+    action: "reopen runway",
+    targetId: "Runway " + (RunwayIQ.BOARD_RUNWAY_DIRECTION || "09"),
+    reason: reason,
+    message: "Runway reopened at " + RunwayIQ.formatSlotClock(simTimeSec) + " and schedule restored."
+  };
+};
+
+RunwayIQ.toggleRunwayDirection = function toggleRunwayDirection(reason, simTimeSec) {
+  var current = RunwayIQ.BOARD_RUNWAY_DIRECTION || RunwayIQ.CONFIG.DEFAULT_RUNWAY_DIRECTION || "09";
+  var nextDir = current === "09" ? "27" : "09";
+  var changeoverMin = RunwayIQ.CONFIG.RUNWAY_CHANGEOVER_MIN || 3;
+  var queue = RunwayIQ.getOperationQueue(simTimeSec);
+  var startSec = simTimeSec;
+  var i;
+  var endSec;
+  if (!RunwayIQ.hasOperationReason(reason)) return { ok: false, message: "Enter a reason for the direction change." };
+  for (i = 0; i < queue.lockedSlots.length; i++) {
+    if (queue.lockedSlots[i].endSec > startSec) startSec = queue.lockedSlots[i].endSec;
+  }
+  startSec = RunwayIQ.ceilToMinute(startSec);
+  endSec = startSec + changeoverMin * 60;
+  RunwayIQ.BOARD_RUNWAY_DIRECTION = nextDir;
+  RunwayIQ.OP_STATE.closures.push({
+    id: "CL-" + RunwayIQ.OP_STATE.nextClosureId,
+    kind: "DIRECTION_CHANGE",
+    startSec: startSec,
+    endSec: endSec,
+    reason: "Runway change " + current + " to " + nextDir + ": " + reason
+  });
+  RunwayIQ.OP_STATE.nextClosureId += 1;
+  RunwayIQ.replanOperations(simTimeSec);
+  return {
+    ok: true,
+    action: "set runway direction",
+    targetId: current + " → " + nextDir,
+    reason: reason,
+    message: "Runway switched to " + nextDir + " with a " + changeoverMin + "-minute changeover (" +
+      RunwayIQ.formatSlotClock(startSec) + "–" + RunwayIQ.formatSlotClock(endSec) + ")."
+  };
+};
+
 RunwayIQ.acknowledgeOperationAlert = function acknowledgeOperationAlert(alertId, simTimeSec) {
   var alert;
   RunwayIQ.refreshOperationAlerts(simTimeSec);
@@ -361,7 +619,8 @@ RunwayIQ.OPERATION_ACTIONS = {
   MEDICAL: { permission: "declareEmergency", apply: RunwayIQ.declareOperationEmergency },
   GO_AROUND: { permission: "goAround", apply: RunwayIQ.goAroundOperationFlight },
   TAKE_NEXT: { permission: "prioritizeMayday", apply: RunwayIQ.confirmTakeNext },
-  DIVERT: { permission: "divert", apply: RunwayIQ.divertOperationFlight }
+  DIVERT: { permission: "divert", apply: RunwayIQ.divertOperationFlight },
+  CANCEL: { permission: "cancel", apply: RunwayIQ.cancelOperationDeparture }
 };
 
 RunwayIQ.showOperationToast = function showOperationToast(message, isError) {
@@ -423,7 +682,7 @@ RunwayIQ.ALERT_SEVERITY = {
 
 RunwayIQ.renderAlertList = function renderAlertList(selector, alerts, canAcknowledge) {
   var list = document.querySelector(selector);
-  var focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.alertId : null;
+  var focusedId = list.contains(document.activeElement) ? document.activeElement.getAttribute("data-alert-id") : null;
   var severity;
   var alert;
   var item;
@@ -452,7 +711,7 @@ RunwayIQ.renderAlertList = function renderAlertList(selector, alerts, canAcknowl
     if (canAcknowledge) {
       if (alert.acknowledged) {
         control = RunwayIQ.makeBoardLabel("alert-acknowledged", "Acknowledged");
-        control.tabIndex = -1;
+        control.setAttribute("tabindex", "-1");
       } else {
         control = document.createElement("button");
         control.type = "button";
@@ -460,11 +719,11 @@ RunwayIQ.renderAlertList = function renderAlertList(selector, alerts, canAcknowl
         control.textContent = "Acknowledge";
         control.setAttribute("aria-label", "Acknowledge " + severity.label + " for " + alert.flightId);
       }
-      control.dataset.alertId = alert.alertId;
+      control.setAttribute("data-alert-id", alert.alertId);
       item.appendChild(control);
     }
     list.appendChild(item);
-    if (canAcknowledge && alert.alertId === focusedId) control.focus({ preventScroll: true });
+    if (canAcknowledge && alert.alertId === focusedId) control.focus();
     displayed += 1;
   }
   if (displayed === 0) {
@@ -481,6 +740,20 @@ RunwayIQ.getQueuedFlightIds = function getQueuedFlightIds() {
   var i;
   for (i = 0; i < schedule.length; i++) {
     if (typeof schedule[i].requestTimeSec === "number" && schedule[i].startSec > RunwayIQ.BOARD_SIM_TIME) {
+      ids.push(schedule[i].id);
+    }
+  }
+  return ids;
+};
+
+RunwayIQ.getQueuedTakeoffIds = function getQueuedTakeoffIds() {
+  var schedule = RunwayIQ.BOARD_SCHEDULE.schedule;
+  var ids = [];
+  var i;
+  for (i = 0; i < schedule.length; i++) {
+    if (typeof schedule[i].requestTimeSec === "number" &&
+        schedule[i].startSec > RunwayIQ.BOARD_SIM_TIME &&
+        schedule[i].operation === "TAKEOFF") {
       ids.push(schedule[i].id);
     }
   }
@@ -513,7 +786,10 @@ RunwayIQ.renderFlightActionOptions = function renderFlightActionOptions() {
   var now = RunwayIQ.BOARD_SIM_TIME;
   var placeholder = "Select a queued flight";
   var i;
-  if (action === "MAYDAY" || action === "MEDICAL") {
+  if (action === "CANCEL") {
+    ids = RunwayIQ.getQueuedTakeoffIds();
+    placeholder = "Select a queued departure";
+  } else if (action === "MAYDAY" || action === "MEDICAL") {
     for (i = 0; i < schedule.length; i++) {
       if (schedule[i].startSec <= now && now < schedule[i].endSec && RunwayIQ.findOperationFlight(schedule[i].id)) {
         ids.unshift(schedule[i].id);
@@ -558,18 +834,32 @@ RunwayIQ.explainAdjacentSlotChoice = function explainAdjacentSlotChoice(slot) {
   var earlier = selectedFirst ? slot : RunwayIQ.findOperationSlot(queued[index - 1]);
   var laterId = selectedFirst ? queued[index + 1] : slot.id;
   var choice = earlier && earlier.details && earlier.details.nextChoice;
+  var prefix;
+  var winner;
+  var other;
+  var protectedCount;
+  var winningComponents;
+  var otherComponents;
+  var advantage;
+  var reason;
+  var difference;
+  var i;
+
+  if (slot.details && slot.details.override) {
+    return "Placed here by Admin override: " + slot.details.override.reason + ".";
+  }
   if (!choice || choice.id !== laterId) return slot.id + " takes the available slot in its priority tier.";
 
-  var prefix = selectedFirst ? "Ahead of " + laterId + " because " : earlier.id + " is ahead because ";
-  var winner = earlier.details.priorityBreakdown;
-  var other = choice.candidate;
+  prefix = selectedFirst ? "Ahead of " + laterId + " because " : earlier.id + " is ahead because ";
+  winner = earlier.details.priorityBreakdown;
+  other = choice.candidate;
   if (!other) return prefix + laterId + " becomes eligible later.";
   if (winner.safetyRank !== other.tierRank) {
     return prefix + RunwayIQ.PRIORITY_TIER_LABELS[winner.safetyTier].toLowerCase() +
       " has priority over " + RunwayIQ.PRIORITY_TIER_LABELS[other.breakdown.safetyTier].toLowerCase() + ".";
   }
   if (earlier.details.reserveLossCount < other.reserveLossCount) {
-    var protectedCount = other.reserveLossCount - earlier.details.reserveLossCount;
+    protectedCount = other.reserveLossCount - earlier.details.reserveLossCount;
     return prefix + "booking " + earlier.id + " first keeps " + protectedCount +
       " more " + (protectedCount === 1 ? "landing" : "landings") + " eligible to start at or above reserve in the next slot.";
   }
@@ -579,12 +869,10 @@ RunwayIQ.explainAdjacentSlotChoice = function explainAdjacentSlotChoice(slot) {
       : "flight ID breaks the tie.");
   }
 
-  var winningComponents = RunwayIQ.getSlotScoreComponents(winner);
-  var otherComponents = RunwayIQ.getSlotScoreComponents(other.breakdown);
-  var advantage = 0;
-  var reason = "its combined score is higher";
-  var difference;
-  var i;
+  winningComponents = RunwayIQ.getSlotScoreComponents(winner);
+  otherComponents = RunwayIQ.getSlotScoreComponents(other.breakdown);
+  advantage = 0;
+  reason = "its combined score is higher";
   for (i = 0; i < winningComponents.length; i++) {
     difference = winningComponents[i][1] - otherComponents[i][1];
     if (difference > advantage) {
@@ -603,20 +891,14 @@ RunwayIQ.renderWhyThisSlot = function renderWhyThisSlot() {
   var details = document.querySelector("#why-details");
   var slot = RunwayIQ.findOperationSlot(select.value);
   var summary = document.createElement("p");
-  details.textContent = "";
-  details.appendChild(summary);
-  if (slot === null || !slot.details || !slot.details.priorityBreakdown) {
-    summary.textContent = "Select a queued flight to see what put it in this slot.";
-    return;
-  }
-
-  var tier = document.createElement("strong");
-  var timing = document.createElement("p");
-  var caption = document.createElement("p");
-  var reason = document.createElement("p");
-  var list = document.createElement("dl");
-  var components = RunwayIQ.getSlotScoreComponents(slot.details.priorityBreakdown);
-  var magnitude = 0;
+  var tier;
+  var timing;
+  var overrideNote;
+  var caption;
+  var reason;
+  var list;
+  var components;
+  var magnitude;
   var label;
   var value;
   var points;
@@ -625,6 +907,21 @@ RunwayIQ.renderWhyThisSlot = function renderWhyThisSlot() {
   var share;
   var i;
 
+  details.textContent = "";
+  details.appendChild(summary);
+  if (slot === null || !slot.details || !slot.details.priorityBreakdown) {
+    summary.textContent = "Select a queued flight to see what put it in this slot.";
+    return;
+  }
+
+  tier = document.createElement("strong");
+  timing = document.createElement("p");
+  caption = document.createElement("p");
+  reason = document.createElement("p");
+  list = document.createElement("dl");
+  components = RunwayIQ.getSlotScoreComponents(slot.details.priorityBreakdown);
+  magnitude = 0;
+
   summary.className = "why-tier";
   tier.textContent = RunwayIQ.PRIORITY_TIER_LABELS[slot.details.tier];
   summary.appendChild(tier);
@@ -632,6 +929,13 @@ RunwayIQ.renderWhyThisSlot = function renderWhyThisSlot() {
   timing.className = "why-timing";
   timing.textContent = slot.id + " · " + RunwayIQ.formatSlotClock(slot.startSec) + "–" + RunwayIQ.formatSlotClock(slot.endSec);
   details.appendChild(timing);
+
+  if (slot.details.override) {
+    overrideNote = document.createElement("p");
+    overrideNote.className = "why-override";
+    overrideNote.textContent = "Placed here by Admin override: " + slot.details.override.reason;
+    details.appendChild(overrideNote);
+  }
 
   caption.className = "why-caption";
   caption.textContent = "Each bar shows its share of all score points added or deducted.";
@@ -680,23 +984,36 @@ RunwayIQ.openWhyForFlight = function openWhyForFlight(flightId) {
 };
 
 RunwayIQ.selectOperationPanel = function selectOperationPanel(tab) {
-  var tabs = document.querySelectorAll("#ops-tabs [role=tab]");
+  var tabs = document.querySelectorAll("#ops-tabs .ops-tab-button");
   var i;
-  if (!tab || tab.hidden) return false;
+  var panelId;
+  var panel;
+  var selected;
+  if (!tab || tab.classList.contains("is-hidden")) return false;
   for (i = 0; i < tabs.length; i++) {
-    var selected = tabs[i] === tab;
-    tabs[i].setAttribute("aria-selected", selected ? "true" : "false");
-    tabs[i].tabIndex = selected ? 0 : -1;
-    document.getElementById(tabs[i].getAttribute("aria-controls")).hidden = !selected;
+    selected = tabs[i] === tab;
+    if (selected) tabs[i].classList.add("is-active");
+    else tabs[i].classList.remove("is-active");
+    tabs[i].setAttribute("aria-pressed", selected ? "true" : "false");
+    panelId = tabs[i].getAttribute("data-panel");
+    panel = document.getElementById(panelId);
+    if (panel !== null) {
+      if (selected) panel.classList.remove("is-hidden");
+      else panel.classList.add("is-hidden");
+    }
   }
   return true;
 };
 
 RunwayIQ.showOpsTab = function showOpsTab(name) {
   var tab = document.getElementById("ops-tab-" + name);
+  var panelId;
+  var panel;
+  var target;
   if (RunwayIQ.selectOperationPanel(tab)) {
-    var panel = document.getElementById(tab.getAttribute("aria-controls"));
-    var target = panel.querySelector("input, select, button") || panel;
+    panelId = tab.getAttribute("data-panel");
+    panel = document.getElementById(panelId);
+    target = panel.querySelector("input, select, button") || panel;
     target.focus();
   }
 };
@@ -704,6 +1021,7 @@ RunwayIQ.showOpsTab = function showOpsTab(name) {
 RunwayIQ.STRATEGY_LABELS = { FCFS: "FIFO", LANDINGS_FIRST: "Landings first", RUNWAYIQ: "RunwayIQ" };
 
 RunwayIQ.STRATEGY_METRICS = [
+  { key: "scheduled", label: "scheduled flights", unit: "", decimals: 0, higher: true },
   { key: "avgWaitMin", label: "average projected wait", unit: " min", decimals: 1 },
   { key: "maxWaitMin", label: "maximum projected wait", unit: " min", decimals: 1 },
   { key: "fuelRiskCount", label: "fuel-risk cases", unit: "", decimals: 0 },
@@ -721,8 +1039,24 @@ RunwayIQ.strategyMetricValue = function strategyMetricValue(row, metric) {
   return row[metric.key] === null ? null : Number(row[metric.key].toFixed(metric.decimals));
 };
 
+RunwayIQ.allRowsMatch = function allRowsMatch(rows, testFn) {
+  var i;
+  for (i = 0; i < rows.length; i++) {
+    if (!testFn(rows[i])) return false;
+  }
+  return true;
+};
+
+RunwayIQ.anyRowMatches = function anyRowMatches(rows, testFn) {
+  var i;
+  for (i = 0; i < rows.length; i++) {
+    if (testFn(rows[i])) return true;
+  }
+  return false;
+};
+
 RunwayIQ.getStrategyVerdict = function getStrategyVerdict(rows) {
-  var rankedMetrics = [5, 3, 4, 6, 0, 7, 2, 1];
+  var rankedMetrics = [6, 4, 0, 5, 7, 1, 8, 3, 2];
   var runwayIQ;
   var win = "";
   var loss = "";
@@ -733,6 +1067,10 @@ RunwayIQ.getStrategyVerdict = function getStrategyVerdict(rows) {
   var clause;
   var i;
   var j;
+  var margin;
+  var fuel = "";
+  var allShareShortfall;
+  var allAboveReserve;
 
   for (i = 0; i < rows.length; i++) {
     if (rows[i].strategy === "RUNWAYIQ") runwayIQ = rows[i];
@@ -746,9 +1084,13 @@ RunwayIQ.getStrategyVerdict = function getStrategyVerdict(rows) {
       other = RunwayIQ.strategyMetricValue(rows[j], metric);
       if (other === null || other === value) continue;
       diff = metric.higher ? other - value : value - other;
-      clause = metric.unit
-        ? "a " + (value < other ? "lower " : "higher ") + metric.label
-        : (value < other ? "fewer " : "more ") + metric.label;
+      if (metric.unit) {
+        clause = "a " + (value < other ? "lower " : "higher ") + metric.label;
+      } else if (metric.higher) {
+        clause = (value > other ? "more " : "fewer ") + metric.label;
+      } else {
+        clause = (value < other ? "fewer " : "more ") + metric.label;
+      }
       clause += " than " + RunwayIQ.STRATEGY_LABELS[rows[j].strategy] + " (" +
         value.toFixed(metric.decimals) + " vs " + other.toFixed(metric.decimals) + metric.unit + ")";
       if (diff < 0 && !win) win = clause;
@@ -756,31 +1098,38 @@ RunwayIQ.getStrategyVerdict = function getStrategyVerdict(rows) {
     }
   }
 
-  var margin = runwayIQ.minimumFuelMarginMin;
-  var fuel = "";
-  if (margin < 0) {
-    var allShareShortfall = rows.every(function (row) {
+  margin = runwayIQ.minimumFuelMarginMin;
+  if (margin !== null && margin < 0) {
+    allShareShortfall = RunwayIQ.allRowsMatch(rows, function (row) {
       return row.minimumFuelFlightId === runwayIQ.minimumFuelFlightId && row.minimumFuelMarginMin === margin;
     });
     fuel = runwayIQ.minimumFuelFlightId + " is projected " + (-margin).toFixed(1) +
       " min below reserve with " + (allShareShortfall ? "every strategy" : "RunwayIQ");
-  } else if (margin !== null && rows.every(function (row) { return row.belowReserveCount === 0 && row.landings > 0; })) {
-    fuel = "All three keep scheduled landings at or above reserve";
+  } else if (margin !== null) {
+    allAboveReserve = RunwayIQ.allRowsMatch(rows, function (row) {
+      return row.belowReserveCount === 0 && row.landings > 0;
+    });
+    if (allAboveReserve) fuel = "All three keep scheduled landings at or above reserve";
   }
-  if (win && loss) return (margin < 0 ? fuel + ". " : "") + "RunwayIQ has " + win + " and " + loss + ".";
+  if (win && loss) return (margin !== null && margin < 0 ? fuel + ". " : "") + "RunwayIQ has " + win + " and " + loss + ".";
   if (win || loss) return (fuel ? fuel + ". " : "") + "RunwayIQ has " + (win || loss) + ".";
   if (fuel) return fuel + ", and the strategies tie on comparable metrics.";
-  return rows.some(function (row) { return row.scheduled || row.diverted; })
+  return RunwayIQ.anyRowMatches(rows, function (row) { return row.scheduled || row.diverted; })
     ? "The strategies tie on comparable metrics." : "There are no pending flights to compare.";
 };
 
-RunwayIQ.renderStrategyComparison = function renderStrategyComparison() {
+RunwayIQ.getComparisonRows = function getComparisonRows() {
   var queue = RunwayIQ.getOperationQueue(RunwayIQ.BOARD_SIM_TIME);
-  var rows = RunwayIQ.compareStrategies(queue.flights, {
+  return RunwayIQ.compareStrategies(queue.flights, {
     simTimeSec: RunwayIQ.BOARD_SIM_TIME,
     existingSlots: queue.lockedSlots,
+    closures: RunwayIQ.OP_STATE ? RunwayIQ.OP_STATE.closures : [],
     excludeIds: queue.lockedIds
   });
+};
+
+RunwayIQ.renderStrategyComparison = function renderStrategyComparison() {
+  var rows = RunwayIQ.getComparisonRows();
   var metrics = RunwayIQ.STRATEGY_METRICS;
   var tbody = document.querySelector("#strategy-results");
   var best = [];
@@ -835,6 +1184,131 @@ RunwayIQ.renderStrategyComparison = function renderStrategyComparison() {
   }
 };
 
+RunwayIQ.renderRunwayControlPanel = function renderRunwayControlPanel() {
+  var dir = RunwayIQ.BOARD_RUNWAY_DIRECTION || "09";
+  var nextDir = dir === "09" ? "27" : "09";
+  var closures = RunwayIQ.getActiveOrUpcomingClosures(RunwayIQ.BOARD_SIM_TIME);
+  var list = document.querySelector("#active-closures-list");
+  var reopenBtn = document.querySelector("#reopen-runway-btn");
+  var toggleBtn = document.querySelector("#runway-direction-toggle");
+  var dirNode = document.querySelector("#runway-direction-current");
+  var i;
+  var c;
+  var item;
+  if (dirNode) dirNode.textContent = dir;
+  if (toggleBtn) toggleBtn.textContent = "Switch to Runway " + nextDir;
+  if (reopenBtn) {
+    if (closures.length > 0) reopenBtn.removeAttribute("disabled");
+    else reopenBtn.setAttribute("disabled", "");
+  }
+  if (!list) return;
+  list.textContent = "";
+  if (closures.length === 0) {
+    item = document.createElement("li");
+    item.className = "empty-state";
+    item.textContent = "No active or upcoming closures.";
+    list.appendChild(item);
+    return;
+  }
+  for (i = 0; i < closures.length; i++) {
+    c = closures[i];
+    item = document.createElement("li");
+    if (c.kind === "EMERGENCY") item.className = "is-emergency";
+    item.textContent = (c.kind === "EMERGENCY" ? "EMERGENCY" : c.kind === "DIRECTION_CHANGE" ? "DIRECTION CHANGE" : "PLANNED") +
+      " · " + RunwayIQ.formatSlotClock(c.startSec) + "–" +
+      (typeof c.endSec === "number" ? RunwayIQ.formatSlotClock(c.endSec) : "Open-ended") +
+      (c.reason ? " · " + c.reason : "");
+    list.appendChild(item);
+  }
+};
+
+RunwayIQ.buildSessionReportText = function buildSessionReportText() {
+  var lines = [];
+  var schedule = RunwayIQ.BOARD_SCHEDULE.schedule;
+  var closures = RunwayIQ.getActiveOrUpcomingClosures(RunwayIQ.BOARD_SIM_TIME);
+  var rows = RunwayIQ.getComparisonRows();
+  var audit = RunwayIQ.getDemoAuditLog();
+  var i;
+  var slot;
+  var row;
+  var entry;
+  var timeLabel;
+
+  lines.push("RunwayIQ Session Report");
+  lines.push("=======================");
+  lines.push("SIM Time: " + RunwayIQ.secondsToClock(RunwayIQ.BOARD_SIM_TIME));
+  lines.push("Runway Direction: " + (RunwayIQ.BOARD_RUNWAY_DIRECTION || "09"));
+  lines.push("Active/Upcoming Closures: " + closures.length);
+  for (i = 0; i < closures.length; i++) {
+    lines.push("  - [" + closures[i].kind + "] " + RunwayIQ.formatSlotClock(closures[i].startSec) + " to " +
+      (typeof closures[i].endSec === "number" ? RunwayIQ.formatSlotClock(closures[i].endSec) : "Open-ended") +
+      " | " + closures[i].reason);
+  }
+  lines.push("");
+  lines.push("Current Schedule");
+  lines.push("----------------");
+  for (i = 0; i < schedule.length; i++) {
+    slot = schedule[i];
+    lines.push("  " + slot.id + " | " + slot.operation + " | " + slot.wake + " | " +
+      RunwayIQ.formatSlotClock(slot.startSec) + "-" + RunwayIQ.formatSlotClock(slot.endSec) +
+      (slot.details ? " | Tier: " + slot.details.tier : " | Active/Fixed") +
+      (slot.details && slot.details.override ? " | Override: " + slot.details.override.reason : ""));
+  }
+  lines.push("");
+  lines.push("Strategy Comparison (Pending Queue)");
+  lines.push("-----------------------------------");
+  for (i = 0; i < rows.length; i++) {
+    row = rows[i];
+    lines.push("  " + RunwayIQ.STRATEGY_LABELS[row.strategy] +
+      ": scheduled=" + row.scheduled +
+      ", avgWait=" + row.avgWaitMin.toFixed(1) + "m" +
+      ", maxWait=" + row.maxWaitMin.toFixed(1) + "m" +
+      ", fuelRisk=" + row.fuelRiskCount +
+      ", diverted=" + row.diverted +
+      ", belowReserve=" + row.belowReserveCount +
+      ", clearance=" + row.makespanMin.toFixed(1) + "m");
+  }
+  lines.push("");
+  lines.push("Session Audit Log");
+  lines.push("-----------------");
+  if (audit.length === 0) {
+    lines.push("  No actions recorded.");
+  } else {
+    for (i = 0; i < audit.length; i++) {
+      entry = audit[i];
+      timeLabel = entry.action === "SIM step"
+        ? RunwayIQ.secondsToClock(entry.startSec) + "->" + RunwayIQ.secondsToClock(entry.simTimeSec)
+        : RunwayIQ.secondsToClock(entry.simTimeSec);
+      lines.push("  [" + timeLabel + "] " + entry.userId + " | " + entry.action +
+        (entry.targetId ? " | " + entry.targetId : "") +
+        (entry.reason ? " | " + entry.reason : ""));
+    }
+  }
+  return lines.join("\n");
+};
+
+RunwayIQ.downloadSessionReport = function downloadSessionReport() {
+  var session = RunwayIQ.getDemoSession();
+  var report;
+  var link;
+  if (!session || !RunwayIQ.canRole(session.role, "export")) {
+    RunwayIQ.showOperationToast("Only Admin can download the session report.", true);
+    return;
+  }
+  RunwayIQ.recordDemoAudit(session.userId, session.role, RunwayIQ.BOARD_SIM_TIME,
+    "export report", "session-report.txt", "Admin download");
+  RunwayIQ.renderAuditPanel();
+  report = RunwayIQ.buildSessionReportText();
+  link = document.createElement("a");
+  link.setAttribute("href", "data:text/plain;charset=utf-8," + encodeURIComponent(report));
+  link.setAttribute("download", "runwayiq-session-report.txt");
+  link.className = "is-hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  RunwayIQ.showOperationToast("Session report downloaded.", false);
+};
+
 RunwayIQ.renderClockControls = function renderClockControls() {
   var state = RunwayIQ.OP_STATE;
   var speeds = [1, 5, 20];
@@ -857,19 +1331,28 @@ RunwayIQ.renderOperationsPanels = function renderOperationsPanels(board) {
   var canOperate = RunwayIQ.canRole(role, "viewOperations");
   var canCompare = RunwayIQ.canRole(role, "compareStrategies");
   var canAdvance = RunwayIQ.canRole(role, "advanceSimulation");
+  var canRunwayControl = RunwayIQ.canRole(role, "plannedClose");
+  var canOverride = RunwayIQ.canRole(role, "override");
+  var canExport = RunwayIQ.canRole(role, "export");
   var canViewAlerts = RunwayIQ.canRole(role, "viewBoard") && !canOperate;
   var alerts = RunwayIQ.getOperationAlerts(RunwayIQ.BOARD_SIM_TIME, board && board.alerts);
   var visibleCount = 0;
   var actionSelect;
   var options;
   var action;
+  var activeTab;
+  var queuedIds;
   var i;
 
   RunwayIQ.setBoardSectionVisible("#ops-panel", canOperate);
   RunwayIQ.setBoardSectionVisible("#observer-alerts", canViewAlerts);
-  document.querySelector("#ops-tab-scenarios").hidden = !RunwayIQ.canRole(role, "scenario");
-  document.querySelector("#ops-tab-compare").hidden = !canCompare;
-  if (document.querySelector('#ops-tabs [aria-selected="true"]').hidden) {
+  RunwayIQ.setBoardSectionVisible("#ops-tab-runway", canRunwayControl);
+  RunwayIQ.setBoardSectionVisible("#ops-tab-scenarios", RunwayIQ.canRole(role, "scenario"));
+  RunwayIQ.setBoardSectionVisible("#ops-tab-compare", canCompare);
+  RunwayIQ.setBoardSectionVisible("#override-panel", canOverride);
+  RunwayIQ.setBoardSectionVisible("#export-report-btn", canExport);
+  activeTab = document.querySelector("#ops-tabs .ops-tab-button.is-active");
+  if (!activeTab || activeTab.classList.contains("is-hidden")) {
     RunwayIQ.selectOperationPanel(document.querySelector("#ops-tab-add"));
   }
   RunwayIQ.setBoardSectionVisible("#clock-controls", canAdvance);
@@ -893,10 +1376,16 @@ RunwayIQ.renderOperationsPanels = function renderOperationsPanels(board) {
     }
     RunwayIQ.renderAlertList("#alert-list", alerts, RunwayIQ.canRole(role, "acknowledgeAlert"));
     RunwayIQ.renderFlightActionOptions();
-    RunwayIQ.setOperationFlightOptions(document.querySelector("#why-flight"), RunwayIQ.getQueuedFlightIds(),
+    queuedIds = RunwayIQ.getQueuedFlightIds();
+    RunwayIQ.setOperationFlightOptions(document.querySelector("#why-flight"), queuedIds,
       "Select a queued flight");
+    if (canOverride) {
+      RunwayIQ.setOperationFlightOptions(document.querySelector("#override-flight"), queuedIds,
+        "Select a queued flight");
+    }
     RunwayIQ.renderWhyThisSlot();
   }
+  if (canRunwayControl) RunwayIQ.renderRunwayControlPanel();
   if (canAdvance) RunwayIQ.renderClockControls();
   if (canCompare) RunwayIQ.renderStrategyComparison();
 };
@@ -941,9 +1430,22 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
   var pilotTypeField = document.querySelector("#pilot-emergency-type");
   var pilotReasonField = document.querySelector("#pilot-emergency-reason");
   var speedButtons = document.querySelectorAll("#clock-controls [data-step-seconds]");
-  var tabList = document.querySelector("#ops-tabs");
+  var tabButtons = document.querySelectorAll("#ops-tabs .ops-tab-button");
   var pilotFeedback = document.querySelector("#pilot-emergency-message");
   var validatedFields = [flightIdField, fuelField, alternateField, passengersField];
+  var plannedClosureForm = document.querySelector("#planned-closure-form");
+  var closureOffsetField = document.querySelector("#closure-start-offset");
+  var closureDurationField = document.querySelector("#closure-duration");
+  var closureReasonField = document.querySelector("#closure-reason");
+  var runwayActionReasonField = document.querySelector("#runway-action-reason");
+  var emergencyCloseBtn = document.querySelector("#emergency-close-btn");
+  var reopenBtn = document.querySelector("#reopen-runway-btn");
+  var directionToggleBtn = document.querySelector("#runway-direction-toggle");
+  var overrideFlightField = document.querySelector("#override-flight");
+  var overrideReasonField = document.querySelector("#override-reason");
+  var overrideUpBtn = document.querySelector("#override-up");
+  var overrideDownBtn = document.querySelector("#override-down");
+  var exportBtn = document.querySelector("#export-report-btn");
   var i;
 
   function setFieldError(field, message) {
@@ -957,7 +1459,8 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     [fuelField, alternateField].forEach(function (field) {
       field.required = landing;
       field.disabled = !landing;
-      field.parentElement.hidden = !landing;
+      if (landing) field.parentElement.classList.remove("is-hidden");
+      else field.parentElement.classList.add("is-hidden");
       if (!landing) setFieldError(field, "");
     });
   }
@@ -966,13 +1469,13 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     if (field.disabled) return "";
     if (field === flightIdField) {
       if (field.validity.valueMissing) return "Enter a flight ID.";
-      if (field.validity.patternMismatch) return "Use letters and numbers with no spaces.";
+      if (!RunwayIQ.isAlphanumericUpper(field.value)) return "Use letters and numbers with no spaces.";
       if (!RunwayIQ.isUniqueOperationFlightId(field.value)) return "This flight ID has already been used.";
     } else {
       if (field.validity.valueMissing) {
         return field === fuelField ? "Enter the fuel remaining for this landing." : "Enter the time to alternate.";
       }
-      if (!field.validity.valid || (field.value !== "" && !Number.isSafeInteger(field.valueAsNumber))) {
+      if (!field.validity.valid || (field.value !== "" && !RunwayIQ.isWholeNumber(field.valueAsNumber))) {
         return field === passengersField ? "Enter a whole number of zero or more." :
           "Enter a whole number of at least 1 minute.";
       }
@@ -1032,16 +1535,17 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
   document.querySelector("#ops-toast-close").addEventListener("click", function () {
     var origin = RunwayIQ.operationToastOrigin;
     RunwayIQ.showOperationToast("");
-    if (origin && origin.isConnected && origin.getClientRects().length) origin.focus();
+    if (origin && document.body.contains(origin) && !origin.classList.contains("is-hidden")) origin.focus();
     else document.querySelector("#role-picker summary").focus();
   });
 
   document.querySelector("#alert-list").addEventListener("click", function (event) {
     var session = RunwayIQ.getDemoSession();
-    var alertId = event.target.dataset.alertId;
-    if (!alertId || !session || !RunwayIQ.canRole(session.role, "acknowledgeAlert")) return;
+    var alertId = event.target.getAttribute("data-alert-id");
+    if (!alertId || event.target.tagName !== "BUTTON" || !session || !RunwayIQ.canRole(session.role, "acknowledgeAlert")) return;
     RunwayIQ.finishOperation(session, RunwayIQ.acknowledgeOperationAlert(alertId, RunwayIQ.BOARD_SIM_TIME));
   });
+
   actionForm.addEventListener("submit", function (event) {
     var session = RunwayIQ.getDemoSession();
     var type = actionTypeField.value;
@@ -1065,6 +1569,86 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     }
     if (RunwayIQ.finishOperation(session, result)) actionReasonField.value = "";
   });
+
+  function handleOverrideMove(direction) {
+    var session = RunwayIQ.getDemoSession();
+    var flightId = overrideFlightField.value;
+    var reason = overrideReasonField.value.trim();
+    var result;
+    if (!session || !RunwayIQ.canRole(session.role, "override")) {
+      RunwayIQ.showOperationToast("Only Admin can override the sequence.", true);
+      return;
+    }
+    result = RunwayIQ.moveOperationOverride(flightId, direction, reason, RunwayIQ.BOARD_SIM_TIME);
+    if (RunwayIQ.finishOperation(session, result)) {
+      overrideReasonField.value = "";
+      overrideFlightField.value = flightId;
+    }
+  }
+  if (overrideUpBtn) overrideUpBtn.addEventListener("click", function () { handleOverrideMove("UP"); });
+  if (overrideDownBtn) overrideDownBtn.addEventListener("click", function () { handleOverrideMove("DOWN"); });
+
+  if (plannedClosureForm) {
+    plannedClosureForm.addEventListener("submit", function (event) {
+      var session = RunwayIQ.getDemoSession();
+      var result;
+      event.preventDefault();
+      if (!session || !RunwayIQ.canRole(session.role, "plannedClose")) {
+        RunwayIQ.showOperationToast("Only Admin can schedule runway closures.", true);
+        return;
+      }
+      result = RunwayIQ.addPlannedClosure(
+        closureOffsetField.value,
+        closureDurationField.value,
+        closureReasonField.value.trim(),
+        RunwayIQ.BOARD_SIM_TIME
+      );
+      if (RunwayIQ.finishOperation(session, result)) closureReasonField.value = "";
+    });
+  }
+
+  if (emergencyCloseBtn) {
+    emergencyCloseBtn.addEventListener("click", function () {
+      var session = RunwayIQ.getDemoSession();
+      var result;
+      if (!session || !RunwayIQ.canRole(session.role, "emergencyClose")) {
+        RunwayIQ.showOperationToast("Only Admin can trigger an emergency closure.", true);
+        return;
+      }
+      result = RunwayIQ.emergencyCloseRunway(runwayActionReasonField.value.trim(), RunwayIQ.BOARD_SIM_TIME);
+      if (RunwayIQ.finishOperation(session, result)) runwayActionReasonField.value = "";
+    });
+  }
+
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", function () {
+      var session = RunwayIQ.getDemoSession();
+      var result;
+      if (!session || !RunwayIQ.canRole(session.role, "reopen")) {
+        RunwayIQ.showOperationToast("Only Admin can reopen the runway.", true);
+        return;
+      }
+      result = RunwayIQ.reopenRunway(runwayActionReasonField.value.trim(), RunwayIQ.BOARD_SIM_TIME);
+      if (RunwayIQ.finishOperation(session, result)) runwayActionReasonField.value = "";
+    });
+  }
+
+  if (directionToggleBtn) {
+    directionToggleBtn.addEventListener("click", function () {
+      var session = RunwayIQ.getDemoSession();
+      var result;
+      if (!session || !RunwayIQ.canRole(session.role, "setRunwayDirection")) {
+        RunwayIQ.showOperationToast("Only Admin can change runway direction.", true);
+        return;
+      }
+      result = RunwayIQ.toggleRunwayDirection(runwayActionReasonField.value.trim(), RunwayIQ.BOARD_SIM_TIME);
+      if (RunwayIQ.finishOperation(session, result)) runwayActionReasonField.value = "";
+    });
+  }
+
+  if (exportBtn) {
+    exportBtn.addEventListener("click", RunwayIQ.downloadSessionReport);
+  }
 
   pilotForm.addEventListener("submit", function (event) {
     var session = RunwayIQ.getDemoSession();
@@ -1099,25 +1683,13 @@ RunwayIQ.initializeStage4Controls = function initializeStage4Controls() {
     });
   }
   for (i = 0; i < speedButtons.length; i++) bindSpeedButton(speedButtons[i]);
-  tabList.addEventListener("click", function (event) {
-    var tab = event.target.closest("[role=tab]");
-    if (tab) RunwayIQ.selectOperationPanel(tab);
-  });
-  tabList.addEventListener("keydown", function (event) {
-    var tabs = Array.from(tabList.querySelectorAll("[role=tab]:not([hidden])"));
-    var index = tabs.indexOf(event.target);
-    if (index < 0) return;
-    switch (event.key) {
-    case "ArrowLeft": index = (index + tabs.length - 1) % tabs.length; break;
-    case "ArrowRight": index = (index + 1) % tabs.length; break;
-    case "Home": index = 0; break;
-    case "End": index = tabs.length - 1; break;
-    default: return;
-    }
-    event.preventDefault();
-    RunwayIQ.selectOperationPanel(tabs[index]);
-    tabs[index].focus();
-  });
+
+  function bindTabButton(button) {
+    button.addEventListener("click", function () {
+      RunwayIQ.selectOperationPanel(button);
+    });
+  }
+  for (i = 0; i < tabButtons.length; i++) bindTabButton(tabButtons[i]);
 
   document.querySelector("#scenario-panel").addEventListener("click", function (event) {
     var session = RunwayIQ.getDemoSession();

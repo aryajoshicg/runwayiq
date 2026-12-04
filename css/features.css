@@ -19,7 +19,8 @@
 }
 
 .scenario-buttons,
-.sim-step-buttons {
+.sim-step-buttons,
+.runway-button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -47,7 +48,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
 }
 
 #strategy-panel th,
@@ -71,16 +72,16 @@
 #why-details dd {
   margin: 0;
   color: #F1F5F9;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
 }
 
 #ops-toast {
   position: fixed;
-  inset-inline: 16px;
+  right: 16px;
+  left: 16px;
   bottom: 16px;
-  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 10;
-  max-inline-size: 420px;
+  max-width: 420px;
   margin: 0 0 0 auto;
   display: flex;
   align-items: center;
@@ -88,7 +89,7 @@
   gap: 8px;
   padding: 4px 6px 4px 12px;
   font-size: 13px;
-  overflow-wrap: anywhere;
+  word-wrap: break-word;
 }
 
 #ops-toast-close {
@@ -112,7 +113,7 @@
 
 .ops-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   margin-bottom: 8px;
   padding: 4px;
@@ -121,35 +122,30 @@
   background: var(--navy);
 }
 
-.ops-tabs button {
+.ops-tab-button {
   min-height: 42px;
   padding: 5px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
   color: var(--muted);
-  font-weight: 650;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.ops-tabs button:hover {
+.ops-tab-button:hover {
   background: var(--surface);
+  color: var(--text);
 }
 
-.ops-tabs button[aria-selected="true"] {
+.ops-tab-button.is-active {
   border-color: var(--accent);
   background: var(--surface);
   color: var(--accent);
 }
 
-.ops-tab-panels > [role="tabpanel"] {
+.ops-tab-panels > .interaction-card {
   margin-top: 0;
-  scroll-margin-block: 12px;
-}
-
-.ops-tab-panels > [role="tabpanel"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .reserve-legend {
@@ -168,6 +164,70 @@
   background: var(--line);
 }
 
+.runway-control-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.runway-subpanel {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--navy);
+}
+
+.runway-subpanel h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.runway-subpanel-note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.closure-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.closure-list li {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.closure-list li.is-emergency {
+  border-left-color: var(--danger);
+}
+
+.override-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.override-group h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.override-group p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 700px) {
   .ops-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -175,5 +235,9 @@
 
   .scenario-buttons > button {
     flex: 1 1 132px;
+  }
+
+  .runway-control-sections {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

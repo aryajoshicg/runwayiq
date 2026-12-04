@@ -20,7 +20,7 @@
         <li><a href="#role-picker">Sign In</a></li>
       </ul>
     </nav>
-    <div class="role-account" aria-label="Current demo user">
+    <div class="role-account role-account-observer" id="role-account" aria-label="Current demo user">
       <span class="role-chip" id="role-name" aria-live="polite">Observer · read-only</span>
       <strong id="role-user">Guest</strong>
       <details class="role-picker" id="role-picker">
@@ -31,13 +31,13 @@
             <a href="login.html">About demo sign-in</a>
           </div>
           <p class="role-access-notice">Demo mode · not secure</p>
-          <div class="role-options" role="group" aria-label="Demo roles">
+          <div class="role-options" aria-label="Demo roles">
             <button id="sign-in-observer" class="role-button" type="button">Observer <span>Read-only</span></button>
             <button id="sign-in-pilot" class="role-button" type="button">Pilot <span>Flight 6E442</span></button>
             <button id="sign-in-atco" class="role-button" type="button">ATCO <span>Flight controls</span></button>
             <button id="sign-in-admin" class="role-button" type="button">Admin <span>Simulation controls</span></button>
           </div>
-          <p class="role-message" id="role-message" role="status" aria-live="polite">Read-only Observer demo session.</p>
+          <p class="role-message" id="role-message" aria-live="polite">Read-only Observer demo session.</p>
         </div>
       </details>
       <button id="logout-button" class="logout-button is-hidden" type="button">Log out</button>
@@ -90,19 +90,19 @@
             <textarea id="pilot-emergency-reason" name="reason" rows="2" required></textarea>
           </div>
           <button class="form-submit primary-button" type="submit">Send declaration</button>
-          <p id="pilot-emergency-message" class="form-message" role="status"></p>
+          <p id="pilot-emergency-message" class="form-message" aria-live="polite"></p>
         </form>
       </section>
     </section>
 
-    <div class="visually-hidden" id="ops-announcement" role="status"></div>
+    <div class="visually-hidden" id="ops-announcement" aria-live="polite"></div>
     <div class="ops-toast is-hidden" id="ops-toast">
       <span id="ops-toast-message" aria-hidden="true"></span>
       <button id="ops-toast-close" type="button" aria-label="Dismiss notification">×</button>
     </div>
 
     <div id="board-dashboard">
-      <section class="board-heading" aria-labelledby="page-title">
+      <section class="board-heading" id="board-heading" aria-labelledby="page-title">
         <div>
           <h1 id="page-title">Flow Board</h1>
         </div>
@@ -112,7 +112,7 @@
             <time id="sim-time" class="flight-code" aria-live="polite">--:--:--</time>
           </div>
           <div class="clock-controls is-hidden" id="clock-controls" aria-label="Simulation clock controls">
-            <div class="sim-speed-group" role="group" aria-label="Seconds per manual step">
+            <div class="sim-speed-group" aria-label="Seconds per manual step">
               <button id="sim-speed-1" data-step-seconds="1" class="sim-speed-button is-active" type="button" aria-pressed="true">1 sec</button>
               <button id="sim-speed-5" data-step-seconds="5" class="sim-speed-button" type="button" aria-pressed="false">5 sec</button>
               <button id="sim-speed-20" data-step-seconds="20" class="sim-speed-button" type="button" aria-pressed="false">20 sec</button>
@@ -150,10 +150,11 @@
       <section class="board-layout" aria-label="Runway sequence and queues">
         <article class="ops-card runway-card" aria-labelledby="runway-title">
           <header class="ops-card-header">
-            <h2 id="runway-title">Runway <span class="flight-code">09 / 27</span></h2>
+            <h2 id="runway-title">Runway <span class="flight-code" id="runway-direction">09</span></h2>
             <span id="runway-state" class="status-chip">Loading</span>
           </header>
           <div class="runway-body">
+            <p class="runway-closure-banner is-hidden" id="runway-closure-banner" aria-live="polite"></p>
             <div class="runway-now">
               <p class="slot-label">Current slot</p>
               <div class="runway-movement">
@@ -161,7 +162,9 @@
                 <span id="runway-operation"></span>
               </div>
               <p class="runway-slot flight-code" id="runway-slot">—</p>
-              <progress class="runway-progress is-hidden" id="runway-progress" aria-label="Elapsed time in current runway slot"></progress>
+              <div class="runway-progress is-hidden" id="runway-progress" aria-label="Elapsed time in current runway slot">
+                <div class="runway-progress-fill" id="runway-progress-fill"></div>
+              </div>
               <div class="countdown-line">
                 <span id="runway-countdown-label">Waiting for schedule</span>
                 <span class="flight-code" id="runway-countdown"></span>
@@ -207,17 +210,18 @@
           <p class="ops-panel-note">Changes apply to this demo session.</p>
         </header>
 
-        <div class="ops-tabs" id="ops-tabs" role="tablist" aria-labelledby="ops-title">
-          <button type="button" role="tab" id="ops-tab-add" aria-controls="add-plane-panel" aria-selected="true">Add flight</button>
-          <button type="button" role="tab" id="ops-tab-action" aria-controls="flight-action-panel" aria-selected="false" tabindex="-1">Action</button>
-          <button type="button" role="tab" id="ops-tab-alerts" aria-controls="alerts-panel" aria-selected="false" tabindex="-1">Alerts</button>
-          <button type="button" role="tab" id="ops-tab-why" aria-controls="why-panel" aria-selected="false" tabindex="-1">Why</button>
-          <button type="button" role="tab" id="ops-tab-scenarios" aria-controls="scenario-panel" aria-selected="false" tabindex="-1" hidden>Scenarios</button>
-          <button type="button" role="tab" id="ops-tab-compare" aria-controls="strategy-panel" aria-selected="false" tabindex="-1" hidden>Compare</button>
-        </div>
+        <nav class="ops-tabs" id="ops-tabs" aria-label="Operations tool sections">
+          <button type="button" class="ops-tab-button is-active" id="ops-tab-add" data-panel="add-plane-panel" aria-pressed="true">Add flight</button>
+          <button type="button" class="ops-tab-button" id="ops-tab-action" data-panel="flight-action-panel" aria-pressed="false">Action</button>
+          <button type="button" class="ops-tab-button" id="ops-tab-alerts" data-panel="alerts-panel" aria-pressed="false">Alerts</button>
+          <button type="button" class="ops-tab-button" id="ops-tab-why" data-panel="why-panel" aria-pressed="false">Why</button>
+          <button type="button" class="ops-tab-button is-hidden" id="ops-tab-runway" data-panel="runway-control-panel" aria-pressed="false">Runway</button>
+          <button type="button" class="ops-tab-button is-hidden" id="ops-tab-scenarios" data-panel="scenario-panel" aria-pressed="false">Scenarios</button>
+          <button type="button" class="ops-tab-button is-hidden" id="ops-tab-compare" data-panel="strategy-panel" aria-pressed="false">Compare</button>
+        </nav>
 
         <div class="ops-tab-panels">
-          <article class="interaction-card" id="add-plane-panel" role="tabpanel" aria-labelledby="ops-tab-add" tabindex="0">
+          <article class="interaction-card" id="add-plane-panel" aria-labelledby="add-plane-title">
             <header class="interaction-card-heading">
               <h3 id="add-plane-title">Add flight</h3>
               <p>Enter the flight details to add it to the board.</p>
@@ -244,12 +248,12 @@
                   <option value="SUPER">Super</option>
                 </select>
               </div>
-              <div class="form-field">
+              <div class="form-field" id="add-plane-fuel-field">
                 <label for="add-plane-fuel">Fuel remaining (min)</label>
                 <input id="add-plane-fuel" name="fuel" type="number" min="1" step="1" required aria-describedby="add-plane-fuel-error">
                 <p class="field-error" id="add-plane-fuel-error"></p>
               </div>
-              <div class="form-field">
+              <div class="form-field" id="add-plane-alternate-field">
                 <label for="add-plane-alternate">Time to alternate (min)</label>
                 <input id="add-plane-alternate" name="alternate" type="number" min="1" step="1" required aria-describedby="add-plane-alternate-error">
                 <p class="field-error" id="add-plane-alternate-error"></p>
@@ -263,7 +267,7 @@
             </form>
           </article>
 
-          <article class="interaction-card" id="flight-action-panel" role="tabpanel" aria-labelledby="ops-tab-action" tabindex="0" hidden>
+          <article class="interaction-card is-hidden" id="flight-action-panel" aria-labelledby="flight-action-title">
             <header class="interaction-card-heading">
               <h3 id="flight-action-title">Flight action</h3>
               <p>Choose the action and include a short reason.</p>
@@ -284,6 +288,7 @@
                   <option value="GO_AROUND">Go around</option>
                   <option value="TAKE_NEXT">Take next slot</option>
                   <option value="DIVERT">Divert</option>
+                  <option value="CANCEL">Cancel departure</option>
                 </select>
               </div>
               <div class="form-field form-field-wide">
@@ -292,9 +297,30 @@
               </div>
               <button class="form-submit primary-button" type="submit">Apply action</button>
             </form>
+
+            <section class="override-group is-hidden" id="override-panel" aria-labelledby="override-title">
+              <h4 id="override-title">Admin sequence override</h4>
+              <p>Move a queued flight one slot earlier or later. Preserved across schedule updates.</p>
+              <form id="override-form" class="ops-form">
+                <div class="form-field">
+                  <label for="override-flight">Queued flight</label>
+                  <select id="override-flight" required>
+                    <option value="" selected disabled>Select a queued flight</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="override-reason">Override reason</label>
+                  <input id="override-reason" type="text" required autocomplete="off" placeholder="e.g. ATC spacing request">
+                </div>
+                <div class="form-field form-field-wide runway-button-row">
+                  <button type="button" class="form-submit" id="override-up">Move up (+1 slot)</button>
+                  <button type="button" class="form-submit" id="override-down">Move down (-1 slot)</button>
+                </div>
+              </form>
+            </section>
           </article>
 
-          <section class="interaction-card alerts-panel" id="alerts-panel" role="tabpanel" aria-labelledby="ops-tab-alerts" tabindex="0" hidden>
+          <section class="interaction-card alerts-panel is-hidden" id="alerts-panel" aria-labelledby="alerts-title">
             <header class="interaction-card-heading">
               <h3 id="alerts-title">Alerts</h3>
               <p>Acknowledged alerts stay visible until the condition clears.</p>
@@ -304,7 +330,7 @@
             </ul>
           </section>
 
-          <section class="interaction-card why-panel" id="why-panel" role="tabpanel" aria-labelledby="ops-tab-why" tabindex="0" hidden>
+          <section class="interaction-card why-panel is-hidden" id="why-panel" aria-labelledby="why-title">
             <header class="interaction-card-heading">
               <h3 id="why-title">Why this slot?</h3>
               <p>Review the priority and score behind a queued flight.</p>
@@ -320,7 +346,53 @@
             </div>
           </section>
 
-          <section id="scenario-panel" class="interaction-card" role="tabpanel" aria-labelledby="ops-tab-scenarios" tabindex="0" hidden>
+          <section class="interaction-card is-hidden" id="runway-control-panel" aria-labelledby="runway-control-title">
+            <header class="interaction-card-heading">
+              <h3 id="runway-control-title">Runway closures and direction</h3>
+              <p>Admin controls for planned closures, emergency shutdowns, reopening, and runway direction.</p>
+            </header>
+            <div class="runway-control-sections">
+              <div class="runway-subpanel">
+                <h4>Planned closure</h4>
+                <form id="planned-closure-form" class="ops-form">
+                  <div class="form-field">
+                    <label for="closure-start-offset">Start (min from SIM)</label>
+                    <input id="closure-start-offset" type="number" min="0" step="1" value="0" required>
+                  </div>
+                  <div class="form-field">
+                    <label for="closure-duration">Duration (min)</label>
+                    <input id="closure-duration" type="number" min="1" step="1" value="15" required>
+                  </div>
+                  <div class="form-field form-field-wide">
+                    <label for="closure-reason">Reason</label>
+                    <input id="closure-reason" type="text" required autocomplete="off" placeholder="e.g. Runway inspection">
+                  </div>
+                  <button class="form-submit primary-button" type="submit">Schedule closure</button>
+                </form>
+              </div>
+
+              <div class="runway-subpanel">
+                <h4>Emergency closure and direction</h4>
+                <p class="runway-subpanel-note">Active direction: <strong class="flight-code" id="runway-direction-current">09</strong>. Switching direction adds a 3-minute changeover closure.</p>
+                <form id="runway-control-actions" class="ops-form">
+                  <div class="form-field form-field-wide">
+                    <label for="runway-action-reason">Reason for emergency close, reopen, or direction switch</label>
+                    <input id="runway-action-reason" type="text" required autocomplete="off" placeholder="e.g. FOD check or wind shift">
+                  </div>
+                  <div class="form-field form-field-wide runway-button-row">
+                    <button type="button" class="form-submit danger-button" id="emergency-close-btn">Emergency close now</button>
+                    <button type="button" class="form-submit" id="reopen-runway-btn">Reopen runway</button>
+                    <button type="button" class="form-submit" id="runway-direction-toggle">Switch to Runway 27</button>
+                  </div>
+                </form>
+                <ul class="closure-list" id="active-closures-list" aria-live="polite">
+                  <li class="empty-state">No active or upcoming closures.</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section id="scenario-panel" class="interaction-card is-hidden" aria-labelledby="scenario-title">
             <header class="interaction-card-heading">
               <h3 id="scenario-title">Scenarios</h3>
               <p>Loading a scenario restarts the queue at 14:00 SIM.</p>
@@ -330,19 +402,19 @@
               <button type="button" class="form-submit" data-scenario="fuel">Fuel emergency (BA118)</button>
               <button type="button" class="form-submit" data-scenario="rush">Rush hour</button>
             </div>
-            <script src="engine/traffic.js"></script>
           </section>
 
-          <section id="strategy-panel" class="interaction-card feature-panel" role="tabpanel" aria-labelledby="ops-tab-compare" tabindex="0" hidden>
+          <section id="strategy-panel" class="interaction-card feature-panel is-hidden" aria-labelledby="strategy-title">
             <h3 id="strategy-title">Strategy comparison</h3>
             <p id="strategy-verdict" aria-live="polite"></p>
             <p id="strategy-note">Projected wait runs from request to slot start for scheduled flights in the pending queue. Priority wait tracks flights with emergency or departure-wait priority at their first possible slot.</p>
             <p class="strategy-scroll-note">Scroll the table sideways to see all metrics.</p>
-            <div class="strategy-table-wrap" role="region" aria-labelledby="strategy-title" tabindex="0">
+            <div class="strategy-table-wrap" aria-labelledby="strategy-title" tabindex="0">
               <table aria-describedby="strategy-note strategy-fuel-note">
                 <thead>
                   <tr>
                     <th scope="col">Strategy</th>
+                    <th scope="col">Scheduled</th>
                     <th scope="col">Avg projected wait to slot (min)</th>
                     <th scope="col">Max projected wait (min)</th>
                     <th scope="col">Fuel risk</th>
@@ -357,7 +429,6 @@
               </table>
             </div>
             <p id="strategy-fuel-note">Fuel risk includes landings below OK at slot start and diversions. Runway clearance time runs from the current SIM time to the last pending slot’s end.</p>
-            <script src="engine/comparator.js"></script>
           </section>
         </div>
       </section>
@@ -367,7 +438,7 @@
         <ul id="observer-alert-list" class="alert-list" aria-live="polite"></ul>
       </section>
 
-      <p class="board-message" id="board-message" role="status" aria-live="polite">Loading simulation snapshot…</p>
+      <p class="board-message" id="board-message" aria-live="polite">Loading simulation snapshot…</p>
       <details class="sequence-guide">
         <summary>How the sequence is scored</summary>
         <div class="sequence-guide-content">
@@ -387,7 +458,10 @@
             <p class="section-index">Admin view</p>
             <h2 id="audit-title">Session audit</h2>
           </div>
-          <span class="role-panel-tag">Simulation time</span>
+          <div class="audit-header-actions">
+            <span class="role-panel-tag">Simulation time</span>
+            <button type="button" class="form-submit is-hidden" id="export-report-btn">Download session report</button>
+          </div>
         </header>
         <p class="audit-note">Actions are recorded with simulated time for this page session.</p>
         <ul class="audit-list" id="audit-list">
@@ -405,6 +479,8 @@
   <script src="engine/fuel.js"></script>
   <script src="engine/priority.js"></script>
   <script src="engine/scheduler.js"></script>
+  <script src="engine/comparator.js"></script>
+  <script src="engine/traffic.js"></script>
   <script src="engine/baseline.js"></script>
   <script src="engine/board-state.js"></script>
   <script src="js/auth/roles.js"></script>

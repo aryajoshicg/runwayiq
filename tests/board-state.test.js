@@ -106,4 +106,64 @@ test("overdue takeoff yields when it would push a landing below reserve", functi
   assert(RunwayIQ.compareCandidates(safeTakeoff, landing) < 0, "an overdue takeoff that harms no landing keeps its priority");
 });
 
+test("planned closure pushes slots back, updates fuel alerts, and reopen restores sequence", function () {
+  var sim = 14 * 3600;
+  var flights = [
+    { id: "L1", operation: "LAND", wake: "MEDIUM", requestTimeSec: sim, initialFuelMin: 50, alternateMin: 15, emergencyType: "NONE" },
+    { id: "T1", operation: "TAKEOFF", wake: "LIGHT", requestTimeSec: sim, emergencyType: "NONE" }
+  ];
+  var closure = [{ id: "CL-1", kind: "PLANNED", startSec: sim, endSec: sim + 15 * 60, reason: "Inspection" }];
+  var closedSchedule = RunwayIQ.scheduleFlights(flights, {
+    simTimeSec: sim,
+    closures: closure,
+    requireDiversionApproval: true
+  });
+  assertEqual(RunwayIQ.secondsToHM(closedSchedule.schedule[0].startSec), "14:15", "first slot pushed past 15m closure");
+  assertEqual(closedSchedule.schedule[0].details.projectedFuelAtStart, 35, "projected fuel decreases across closure");
+  assertEqual(closedSchedule.schedule[0].details.projectedFuelStatus, "MIN FUEL", "landing turns MIN FUEL due to closure");
+
+  var board = RunwayIQ.createBoardState(sim, flights, [], closedSchedule, closure, "27");
+  assertEqual(board.runwayState, "CLOSED", "board shows closed state");
+  assertEqual(board.runwayDirection, "27", "board reflects runway direction");
+  assertEqual(board.activeClosure.endText, "14:15", "board exposes closure end text");
+  assertEqual(board.alerts[0].type, "MIN FUEL", "fuel alert reflects closure delay");
+
+  var emergencyClosure = [{ id: "CL-2", kind: "EMERGENCY", startSec: sim, endSec: null, reason: "FOD" }];
+  var halted = RunwayIQ.scheduleFlights(flights, {
+    simTimeSec: sim,
+    closures: emergencyClosure,
+    requireDiversionApproval: true
+  });
+  assertEqual(halted.schedule.length, 0, "open-ended emergency closure halts new slots");
+  assertEqual(halted.alerts.filter(function (a) { return a.type === "UNSCHEDULED"; }).length, 2, "flights flagged unscheduled");
+
+  var reopened = RunwayIQ.scheduleFlights(flights, {
+    simTimeSec: sim,
+    closures: [{ id: "CL-2", kind: "EMERGENCY", startSec: sim, endSec: sim, reason: "FOD" }],
+    requireDiversionApproval: true
+  });
+  assertEqual(RunwayIQ.secondsToHM(reopened.schedule[0].startSec), "14:00", "reopening restores sequence");
+});
+
+test("controller override order is preserved across schedule recalculation", function () {
+  var sim = 14 * 3600;
+  var flights = [
+    { id: "F1", operation: "TAKEOFF", wake: "LIGHT", requestTimeSec: sim - 600, emergencyType: "NONE" },
+    { id: "F2", operation: "TAKEOFF", wake: "LIGHT", requestTimeSec: sim - 60, emergencyType: "NONE" },
+    { id: "F3", operation: "TAKEOFF", wake: "LIGHT", requestTimeSec: sim, emergencyType: "NONE" }
+  ];
+  var base = RunwayIQ.scheduleFlights(flights, { simTimeSec: sim });
+  assertEqual(base.schedule[0].id, "F1", "baseline puts F1 first");
+  assertEqual(base.schedule[1].id, "F2", "baseline puts F2 second");
+
+  var overrides = [{ earlierId: "F2", laterId: "F1", overrideFlightId: "F2", reason: "ATC spacing" }];
+  var overridden = RunwayIQ.scheduleFlights(flights, { simTimeSec: sim, overrides: overrides });
+  assertEqual(overridden.schedule[0].id, "F2", "override moves F2 ahead of F1");
+  assertEqual(overridden.schedule[1].id, "F1", "F1 follows F2");
+  assertEqual(overridden.schedule[0].details.override.reason, "ATC spacing", "override reason attached to slot");
+
+  var later = RunwayIQ.scheduleFlights(flights, { simTimeSec: sim + 20, overrides: overrides });
+  assertEqual(later.schedule[0].id, "F2", "override preserved after clock advance");
+});
+
 reportTests();

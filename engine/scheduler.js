@@ -22,6 +22,53 @@ RunwayIQ.findLastSlot = function findLastSlot(slots) {
   return slots[slots.length - 1];
 };
 
+RunwayIQ.getClosureEndSec = function getClosureEndSec(closure) {
+  if (closure && typeof closure.endSec === "number") {
+    return closure.endSec;
+  }
+  return Infinity;
+};
+
+RunwayIQ.findOverlappingClosure = function findOverlappingClosure(startSec, endSec, closures) {
+  var i;
+  var closure;
+  if (!closures || closures.length === 0) return null;
+  for (i = 0; i < closures.length; i++) {
+    closure = closures[i];
+    if (RunwayIQ.isOverlapping(startSec, endSec, closure.startSec, RunwayIQ.getClosureEndSec(closure))) {
+      return closure;
+    }
+  }
+  return null;
+};
+
+RunwayIQ.advancePastClosures = function advancePastClosures(candidateStartSec, durationMin, existingSlots, closures) {
+  var start = candidateStartSec;
+  var durationSec = RunwayIQ.minutesToSeconds(durationMin);
+  var retry = 0;
+  var closure;
+  var endLimit;
+  while (retry < 1000) {
+    retry += 1;
+    closure = RunwayIQ.findOverlappingClosure(start, start + durationSec, closures);
+    if (closure !== null) {
+      endLimit = RunwayIQ.getClosureEndSec(closure);
+      if (endLimit === Infinity) {
+        return null;
+      }
+      start = RunwayIQ.ceilToMinute(endLimit);
+      if (start < endLimit) start += 60;
+      continue;
+    }
+    if (existingSlots && RunwayIQ.hasOverlapAgainstSlots(start, start + durationSec, existingSlots)) {
+      start += 60;
+      continue;
+    }
+    return start;
+  }
+  throw "Closure resolution exceeded retry limit";
+};
+
 RunwayIQ.getEarliestStartForCandidate = function getEarliestStartForCandidate(flight, lastSlot, simTimeSec) {
   var earliest = simTimeSec;
   var gapMin = 0;
@@ -42,6 +89,16 @@ RunwayIQ.getEarliestStartForCandidate = function getEarliestStartForCandidate(fl
     }
   }
   return RunwayIQ.ceilToMinute(earliest);
+};
+
+RunwayIQ.getEarliestStartWithClosures = function getEarliestStartWithClosures(flight, lastSlot, simTimeSec, closures, existingSlots) {
+  var baseStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
+  var durationMin;
+  if ((!closures || closures.length === 0) && (!existingSlots || existingSlots.length === 0)) {
+    return baseStart;
+  }
+  durationMin = RunwayIQ.getOperationDurationMinutes(flight.operation, flight.wake);
+  return RunwayIQ.advancePastClosures(baseStart, durationMin, existingSlots || [], closures || []);
 };
 
 RunwayIQ.buildScheduleEntry = function buildScheduleEntry(flight, startSec) {
@@ -75,7 +132,7 @@ RunwayIQ.hasOverlapAgainstSlots = function hasOverlapAgainstSlots(startSec, endS
   return false;
 };
 
-RunwayIQ.countReserveLosses = function countReserveLosses(slot, landings, simTimeSec) {
+RunwayIQ.countReserveLosses = function countReserveLosses(slot, landings, simTimeSec, closures, existingSlots) {
   var losses = 0;
   var i;
   var landing;
@@ -83,15 +140,15 @@ RunwayIQ.countReserveLosses = function countReserveLosses(slot, landings, simTim
   for (i = 0; i < landings.length; i++) {
     landing = landings[i];
     if (landing.id === slot.id) continue;
-    start = RunwayIQ.getEarliestStartForCandidate(landing, slot, simTimeSec);
-    if (RunwayIQ.getProjectedFuelAtStart(landing, simTimeSec, start) < RunwayIQ.getReserveMinutes(landing.wake)) {
+    start = RunwayIQ.getEarliestStartWithClosures(landing, slot, simTimeSec, closures, existingSlots);
+    if (start === null || RunwayIQ.getProjectedFuelAtStart(landing, simTimeSec, start) < RunwayIQ.getReserveMinutes(landing.wake)) {
       losses += 1;
     }
   }
   return losses;
 };
 
-RunwayIQ.getFollowingWakeDelay = function getFollowingWakeDelay(slot, candidates) {
+RunwayIQ.getFollowingWakeDelay = function getFollowingWakeDelay(slot, candidates, closures, existingSlots) {
   var earliest = Infinity;
   var noWake = Infinity;
   var i;
@@ -101,15 +158,46 @@ RunwayIQ.getFollowingWakeDelay = function getFollowingWakeDelay(slot, candidates
   for (i = 0; i < candidates.length; i++) {
     flight = candidates[i];
     if (flight.id === slot.id) continue;
-    withGapStart = RunwayIQ.getEarliestStartForCandidate(flight, slot, slot.endSec);
-    openStart = RunwayIQ.getEarliestStartForCandidate(flight, null, slot.endSec);
-    if (withGapStart < earliest) earliest = withGapStart;
-    if (openStart < noWake) noWake = openStart;
+    withGapStart = RunwayIQ.getEarliestStartWithClosures(flight, slot, slot.endSec, closures, existingSlots);
+    openStart = RunwayIQ.getEarliestStartWithClosures(flight, null, slot.endSec, closures, existingSlots);
+    if (withGapStart !== null && withGapStart < earliest) earliest = withGapStart;
+    if (openStart !== null && openStart < noWake) noWake = openStart;
   }
-  return earliest === Infinity ? 0 : (earliest - noWake) / 60;
+  return earliest === Infinity || noWake === Infinity ? 0 : (earliest - noWake) / 60;
 };
 
-RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings) {
+RunwayIQ.isBlockedByOverride = function isBlockedByOverride(flight, remaining, overrides) {
+  var i;
+  var j;
+  var rule;
+  if (!overrides || overrides.length === 0) return false;
+  if (flight.emergencyType === "MAYDAY" || flight.emergencyType === "MEDICAL") return false;
+  for (i = 0; i < overrides.length; i++) {
+    rule = overrides[i];
+    if (rule.laterId === flight.id) {
+      for (j = 0; j < remaining.length; j++) {
+        if (remaining[j].id === rule.earlierId) return true;
+      }
+    }
+  }
+  return false;
+};
+
+RunwayIQ.findOverrideForFlight = function findOverrideForFlight(flightId, overrides) {
+  var i;
+  if (!overrides || overrides.length === 0) return null;
+  for (i = overrides.length - 1; i >= 0; i--) {
+    if (overrides[i].overrideFlightId === flightId) {
+      return {
+        flightId: overrides[i].overrideFlightId,
+        reason: overrides[i].reason
+      };
+    }
+  }
+  return null;
+};
+
+RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings, closures, existingSlots) {
   var i;
   var flight;
   var earliestStart;
@@ -125,13 +213,13 @@ RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simT
 
   for (i = 0; i < candidates.length; i++) {
     flight = candidates[i];
-    earliestStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
-    noWakeStart = RunwayIQ.getEarliestStartForCandidate(flight, null, openSec);
-    wakeDelay = (earliestStart - noWakeStart) / 60;
+    earliestStart = RunwayIQ.getEarliestStartWithClosures(flight, lastSlot, simTimeSec, closures, existingSlots);
+    noWakeStart = RunwayIQ.getEarliestStartWithClosures(flight, null, openSec, closures, existingSlots);
+    wakeDelay = (earliestStart !== null && noWakeStart !== null) ? (earliestStart - noWakeStart) / 60 : 0;
     if (strategy === "RUNWAYIQ") {
       slot = RunwayIQ.buildScheduleEntry(flight, earliestStart);
       // Count the separation that would delay the earliest next opening.
-      wakeDelay += RunwayIQ.getFollowingWakeDelay(slot, candidates);
+      wakeDelay += RunwayIQ.getFollowingWakeDelay(slot, candidates, closures, existingSlots);
     }
     breakdown = RunwayIQ.getOrdinaryScoreBreakdown(flight, simTimeSec, earliestStart, wakeDelay);
 
@@ -160,7 +248,7 @@ RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simT
       }
     } else if (strategy === "RUNWAYIQ") {
       // Compare only landings that can still reach reserve if booked now.
-      info.reserveLossCount = RunwayIQ.countReserveLosses(slot, feasibleLandings || [], simTimeSec);
+      info.reserveLossCount = RunwayIQ.countReserveLosses(slot, feasibleLandings || [], simTimeSec, closures, existingSlots);
       choices.push({
         id: info.id,
         tierRank: info.tierRank,
@@ -229,6 +317,8 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var simTimeSec = opts.simTimeSec;
   var strategy = opts.strategy || "RUNWAYIQ";
   var automaticDiversion = opts.requireDiversionApproval !== true;
+  var closures = opts.closures || [];
+  var overrides = opts.overrides || [];
   var flights = RunwayIQ.cloneFlights(inputFlights);
   var slots = RunwayIQ.cloneSlots(opts.existingSlots || []);
   var alerts = [];
@@ -241,9 +331,11 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var safetyPass;
   var candidates;
   var readyCandidates;
+  var selectableCandidates;
   var feasibleLandings;
   var readyAt;
   var runwayOpen;
+  var minActualStart;
   var usable;
   var selection;
   var selected;
@@ -258,6 +350,7 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var projectedFuel;
   var previousEntry = null;
   var previousChoices = [];
+  var unscheduledReason;
 
   if (typeof simTimeSec !== "number") {
     throw "scheduleFlights requires options.simTimeSec";
@@ -311,16 +404,26 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
     candidates = [];
     readyCandidates = [];
     feasibleLandings = [];
+    minActualStart = Infinity;
+
     for (i = 0; i < remaining.length; i++) {
       flight = remaining[i];
-      actualStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
+      actualStart = RunwayIQ.getEarliestStartWithClosures(flight, lastSlot, simTimeSec, closures, schedule);
+      if (actualStart === null) continue;
       usable = RunwayIQ.isUsableAtStart(flight, simTimeSec, actualStart);
       if (flight.operation === "LAND" && usable.usable) feasibleLandings.push(flight);
       if (usable.usable || (flight.operation === "LAND" && (!automaticDiversion || !usable.divertPossible))) {
         candidates.push(flight);
-        readyAt = RunwayIQ.getEarliestStartForCandidate(flight, null, simTimeSec);
-        if (readyAt <= runwayOpen) readyCandidates.push(flight);
+        if (actualStart < minActualStart) minActualStart = actualStart;
       }
+    }
+
+    if (minActualStart !== Infinity && minActualStart > runwayOpen) {
+      runwayOpen = minActualStart;
+    }
+    for (i = 0; i < candidates.length; i++) {
+      readyAt = RunwayIQ.getEarliestStartForCandidate(candidates[i], null, simTimeSec);
+      if (readyAt <= runwayOpen) readyCandidates.push(candidates[i]);
     }
 
     if (readyCandidates.length > 0) {
@@ -331,9 +434,9 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
       // No flight can be scheduled at its earliest possible start; divert remaining landings if possible.
       for (i = 0; i < remaining.length; i++) {
         flight = remaining[i];
-        actualStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
+        actualStart = RunwayIQ.getEarliestStartWithClosures(flight, lastSlot, simTimeSec, closures, schedule);
         evalAtSim = RunwayIQ.evaluateFlightAtTime(flight, simTimeSec);
-        projectedFuel = RunwayIQ.getProjectedFuelAtStart(flight, simTimeSec, actualStart);
+        projectedFuel = actualStart === null ? evalAtSim.fuelAtSim : RunwayIQ.getProjectedFuelAtStart(flight, simTimeSec, actualStart);
         if (automaticDiversion && flight.operation === "LAND" &&
             projectedFuel < evalAtSim.reserveMin && evalAtSim.divertPossible) {
           diverted.push({
@@ -348,8 +451,9 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
             simTimeSec,
             { fuelAtSim: projectedFuel, reserveMin: evalAtSim.reserveMin });
         } else {
+          unscheduledReason = actualStart === null ? " · runway closed" : "";
           RunwayIQ.createAlert(alerts, "UNSCHEDULED", flight.id,
-            flight.id + " could not be scheduled",
+            flight.id + " could not be scheduled" + unscheduledReason,
             simTimeSec,
             { operation: flight.operation, fuelAtSim: projectedFuel, reserveMin: evalAtSim.reserveMin });
         }
@@ -358,15 +462,28 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
       break;
     }
 
-    selection = RunwayIQ.selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings);
+    if (strategy === "RUNWAYIQ" && overrides.length > 0) {
+      selectableCandidates = [];
+      for (i = 0; i < candidates.length; i++) {
+        if (!RunwayIQ.isBlockedByOverride(candidates[i], remaining, overrides)) {
+          selectableCandidates.push(candidates[i]);
+        }
+      }
+      if (selectableCandidates.length > 0) {
+        candidates = selectableCandidates;
+      }
+    }
+
+    selection = RunwayIQ.selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings, closures, schedule);
     selected = selection.flight;
     info = selection.info;
     actualStart = info.earliestStart;
 
-    // Verify no overlap (defensive). If overlap, move to next free boundary.
+    // Verify no overlap (defensive). If overlap, move to next free boundary and past closures.
     entry = RunwayIQ.buildScheduleEntry(selected, actualStart);
     retry = 0;
-    while (RunwayIQ.hasOverlapAgainstSlots(entry.startSec, entry.endSec, schedule)) {
+    while (RunwayIQ.hasOverlapAgainstSlots(entry.startSec, entry.endSec, schedule) ||
+        RunwayIQ.findOverlappingClosure(entry.startSec, entry.endSec, closures) !== null) {
       retry += 1;
       if (retry > 1000) {
         throw "Overlap resolution exceeded retry limit for " + selected.id;
@@ -389,6 +506,9 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
     details.projectedFuelStatus = RunwayIQ.getFuelStatus(selected, details.projectedFuelAtStart);
     details.priorityBreakdown = info.breakdown;
     details.reserveLossCount = info.reserveLossCount;
+    if (strategy === "RUNWAYIQ") {
+      details.override = RunwayIQ.findOverrideForFlight(selected.id, overrides);
+    }
     entry.details = details;
     entry.alerts = [];
 
