@@ -1,6 +1,5 @@
 #strategy-panel {
   min-width: 0;
-  container-type: inline-size;
 }
 
 #strategy-title {
@@ -19,7 +18,7 @@
   max-width: 100%;
 }
 
-#strategy-panel .strategy-table-wrap:focus-visible {
+#strategy-panel .strategy-table-wrap:focus {
   outline: 2px solid #38BDF8;
   outline-offset: 2px;
 }
@@ -30,7 +29,8 @@
   border-spacing: 0;
 }
 
-#strategy-panel :is(th, td) {
+#strategy-panel th,
+#strategy-panel td {
   vertical-align: top;
 }
 
@@ -47,9 +47,8 @@
 }
 
 .strategy-best {
-  display: block;
-  width: max-content;
-  margin: 3px 0 0 auto;
+  display: inline-block;
+  margin-top: 3px;
   border: 1px solid #38BDF8;
   border-radius: 4px;
   padding: 1px 4px;
@@ -62,7 +61,7 @@
   display: none;
 }
 
-@container (width < 760px) {
+@media (max-width: 900px) {
   #strategy-panel .strategy-scroll-note {
     display: block;
   }
@@ -77,9 +76,17 @@
 }
 
 #why-details .why-timing,
-#why-details .why-caption {
+#why-details .why-caption,
+#why-details .why-override {
   margin: 6px 0;
   color: #94A3B8;
+}
+
+#why-details .why-override {
+  padding: 6px 8px;
+  border-left: 3px solid #F59E0B;
+  background: #0B1220;
+  color: #F1F5F9;
 }
 
 #why-details .why-score {
@@ -105,7 +112,7 @@
 .why-track > span {
   display: block;
   height: 100%;
-  border-radius: inherit;
+  border-radius: 4px;
   background: #38BDF8;
 }
 

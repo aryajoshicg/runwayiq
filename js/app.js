@@ -23,7 +23,7 @@ RunwayIQ.formatBoardCountdown = function formatBoardCountdown(seconds) {
 RunwayIQ.getBoardStatusClass = function getBoardStatusClass(status) {
   if (status === "OK" || status === "Ready" || status === "Clear") return "status-ok";
   if (status === "WATCH" || status === "MIN FUEL" || status === "Overdue" || status === "Occupied") return "status-warn";
-  if (status === "MAYDAY FUEL" || status === "MAYDAY" || status === "MEDICAL") return "status-mayday";
+  if (status === "MAYDAY FUEL" || status === "MAYDAY" || status === "MEDICAL" || status === "Closed") return "status-mayday";
   return "status-neutral";
 };
 
@@ -167,31 +167,65 @@ RunwayIQ.makeBoardOperation = function makeBoardOperation(operation) {
 
 RunwayIQ.renderRunwayTimeline = function renderRunwayTimeline(state, schedule) {
   var active = state.activeSlot;
-  var available = active !== null || state.nextSlot !== null;
+  var activeClosure = state.activeClosure;
+  var nextClosure = state.nextClosure;
+  var available = active !== null || state.nextSlot !== null || (activeClosure !== null && typeof activeClosure.endSec === "number");
   var progress = document.querySelector("#runway-progress");
+  var progressFill = document.querySelector("#runway-progress-fill");
+  var banner = document.querySelector("#runway-closure-banner");
   var operation = document.querySelector("#runway-operation");
   var upcoming = document.querySelector("#runway-next");
-  var runwayStatus = active === null ? "Clear" : "Occupied";
+  var runwayStatus = activeClosure !== null ? "Closed" : (active === null ? "Clear" : "Occupied");
+  var countdownLabel = "No movement scheduled";
+  var elapsed;
+  var duration;
+  var percent;
   var slot;
   var row;
   var shown = 0;
   var i;
 
+  RunwayIQ.setBoardValue("#runway-direction", state.runwayDirection || "09");
   RunwayIQ.setBoardValue("#runway-state", runwayStatus, "status-chip " + RunwayIQ.getBoardStatusClass(runwayStatus));
-  RunwayIQ.setBoardValue("#runway-flight", active === null ? "No active movement" : active.id);
+  if (banner !== null) {
+    if (activeClosure !== null) {
+      banner.textContent = activeClosure.endText
+        ? "Closed until " + activeClosure.endText + (activeClosure.reason ? " · " + activeClosure.reason : "")
+        : "Closed (Emergency) · Reopen required" + (activeClosure.reason ? " · " + activeClosure.reason : "");
+      banner.className = "runway-closure-banner" + (activeClosure.kind === "EMERGENCY" ? "" : " is-planned");
+    } else if (nextClosure !== null) {
+      banner.textContent = "Planned closure " + nextClosure.startText + "–" +
+        (nextClosure.endText || "open") + (nextClosure.reason ? " · " + nextClosure.reason : "");
+      banner.className = "runway-closure-banner is-planned";
+    } else {
+      banner.textContent = "";
+      banner.className = "runway-closure-banner is-hidden";
+    }
+  }
+  RunwayIQ.setBoardValue("#runway-flight", active === null ? (activeClosure !== null ? "Runway closed" : "No active movement") : active.id);
   RunwayIQ.setBoardValue("#runway-slot", active === null ? "" : RunwayIQ.formatBoardSlot(active));
-  RunwayIQ.setBoardValue("#runway-countdown-label", active !== null ? "Runway free in" :
-    state.nextSlot !== null ? "Next slot in" : "No movement scheduled");
+  if (activeClosure !== null) {
+    countdownLabel = typeof activeClosure.endSec === "number" ? "Reopens in" : "Emergency closure active";
+  } else if (active !== null) {
+    countdownLabel = "Runway free in";
+  } else if (state.nextSlot !== null) {
+    countdownLabel = "Next slot in";
+  }
+  RunwayIQ.setBoardValue("#runway-countdown-label", countdownLabel);
   RunwayIQ.setBoardValue("#runway-countdown", available ? RunwayIQ.formatBoardCountdown(state.runwayCountdownSec) : "");
   if (operation !== null) {
     operation.textContent = "";
     if (active !== null) operation.appendChild(RunwayIQ.makeBoardOperation(active.operation));
   }
-  if (progress !== null) {
+  if (progress !== null && progressFill !== null) {
     RunwayIQ.setBoardSectionVisible("#runway-progress", active !== null);
     if (active !== null) {
-      progress.max = active.endSec - active.startSec;
-      progress.value = state.simTimeSec - active.startSec;
+      duration = active.endSec - active.startSec;
+      elapsed = state.simTimeSec - active.startSec;
+      percent = duration > 0 ? (elapsed / duration) * 100 : 0;
+      if (percent < 0) percent = 0;
+      if (percent > 100) percent = 100;
+      progressFill.style.width = percent + "%";
     }
   }
 
@@ -243,10 +277,13 @@ RunwayIQ.bindBoardRoleDisclosure = function bindBoardRoleDisclosure() {
 };
 
 RunwayIQ.renderCurrentBoard = function renderCurrentBoard() {
+  var closures = RunwayIQ.OP_STATE ? RunwayIQ.OP_STATE.closures : [];
   var state = RunwayIQ.createBoardState(RunwayIQ.BOARD_SIM_TIME,
     RunwayIQ.BOARD_FLIGHTS,
     RunwayIQ.BASELINE.existingSlots,
-    RunwayIQ.BOARD_SCHEDULE);
+    RunwayIQ.BOARD_SCHEDULE,
+    closures,
+    RunwayIQ.BOARD_RUNWAY_DIRECTION);
   RunwayIQ.renderBoardState(state, RunwayIQ.BOARD_SCHEDULE.schedule);
 };
 
@@ -358,6 +395,19 @@ RunwayIQ.renderRoleInterface = function renderRoleInterface() {
   var canViewPilot;
   var cards;
 
+  var roleAccount = document.querySelector("#role-account");
+  var boardHeading = document.querySelector("#board-heading");
+  var roleClass = session ? session.role.toLowerCase() : "observer";
+  var canOperate = session !== null && RunwayIQ.canRole(session.role, "advanceSimulation");
+
+  if (roleAccount !== null) {
+    roleAccount.className = "role-account role-account-" + roleClass;
+  }
+  if (boardHeading !== null) {
+    if (canOperate) boardHeading.classList.add("board-heading-admin");
+    else boardHeading.classList.remove("board-heading-admin");
+  }
+
   RunwayIQ.setBoardSectionVisible("#audit-panel", false);
   if (session === null) {
     if (userNode !== null) userNode.textContent = "Guest";
@@ -465,6 +515,7 @@ RunwayIQ.handleDemoSimulationStep = function handleDemoSimulationStep(button, fi
 RunwayIQ.initializeBoard = function initializeBoard() {
   var stepButton = document.querySelector("#sim-step");
   RunwayIQ.BOARD_SIM_TIME = RunwayIQ.BASELINE.simTimeSec;
+  RunwayIQ.BOARD_RUNWAY_DIRECTION = RunwayIQ.CONFIG.DEFAULT_RUNWAY_DIRECTION || "09";
   try {
     RunwayIQ.initializeOperations(RunwayIQ.BASELINE.flights,
       RunwayIQ.BASELINE.simTimeSec,

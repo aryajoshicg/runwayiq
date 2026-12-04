@@ -1,6 +1,6 @@
-# RunwayIQ - Stage 4.1
+# RunwayIQ - Stage 5
 
-RunwayIQ is a course project built with HTML, CSS, and plain JavaScript. Stage 0 established the Flow Board and demo sign-in; Stage 1 added a deterministic scheduling engine; Stage 2 presented it as a responsive operations board; Stage 3 added temporary demo roles; Stage 4 adds role-gated flight actions and explanations. All flight data is synthetic. There is no live feed, password authentication, browser storage, or build tooling.
+RunwayIQ is a course project built with HTML, CSS, and plain JavaScript. Stage 0 established the Flow Board and demo sign-in; Stage 1 added a deterministic scheduling engine; Stage 2 presented it as a responsive operations board; Stage 3 added temporary demo roles; Stage 4 added role-gated flight actions and explanations; Stage 5 completes the course-repo audit, runway closures, runway direction switching (`09` ↔ `27`), controller sequence overrides and departure cancellations, session report export, WCAG 2.1 AA accessibility pass, and walkthrough/regression docs. All flight data is synthetic. There is no live feed, password authentication, browser storage, or build tooling.
 
 ## Project goals
 
@@ -22,7 +22,8 @@ RunwayIQ answers one question: **with one shared runway, who should go next, and
 | 2 | Responsive Flow Board driven by the engine | Done, committed |
 | 3 | Demo roles and session audit | Done, committed |
 | 4 | Flight actions, alerts, "Why this slot?", scenarios, strategy comparison, and redesigned board | Done, committed |
-| 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed; **course-repo audit pending (item 0)** |
+| 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed |
+| 5 | Course-repo audit, runway closures, direction toggle (`09` ↔ `27`), override & cancel, session export, accessibility pass, demo script & UI checklist | Done |
 
 ## Remaining work and how to do it
 
@@ -45,106 +46,17 @@ Each item lists the files to touch, the steps, and how to know it's done. Respec
 
 **Known limit (honest result):** in **Fuel emergency (BA118)**, BA118 is still about 3 minutes below reserve at touchdown under every strategy. LH760 holds the runway until 14:00:48, and the Heavy → Medium wake gap pushes the earliest possible slot to 14:03. No ordering can avoid this. RunwayIQ's win in that scenario is protecting the *next* landing: AI203 lands at reserve instead of 6 minutes below it, which costs the overdue takeoff UK811 about 10 minutes.
 
-### 0. First: check the existing code against the course repos
+### Done in Stage 5
 
-Do this before anything else. The Stage 4 and 4.1 code has **not** yet been checked against the lessons. Only code taught in these two repos is allowed:
-
-- HTML, CSS, and JavaScript DOM: [codinggita/CGXSwarrnim](https://github.com/codinggita/CGXSwarrnim) (`Semester-1/HTML_CSS_JS/`)
-- JavaScript lessons 00–07: [codinggita/CGxSU_Semester_1](https://github.com/codinggita/CGxSU_Semester_1) (`Semester_1/javascript_for_backend(sem_01)/sem_01/`)
-
-**How to do it**
-
-1. Open the lesson folders in both repos and keep them side by side with the code.
-2. Go through every file: `index.html`, `login.html`, `css/*.css`, `js/**/*.js`, and `engine/*.js`. For each tag, attribute, CSS property or selector, and JavaScript method or syntax, find the lesson that teaches it.
-3. Record the result in a new file, `docs/course-audit.md`, as a table with the columns: *feature · file:line · lesson link, or "not taught"*.
-4. For every "not taught" feature, replace it with something a lesson teaches, or remove it. Re-run all the tests in [Stage 1: run the terminal demo](#stage-1-run-the-terminal-demo) and check every role in the browser at 1280px and 390px.
-5. Add each lesson you relied on to [Relevant course references](#relevant-course-references).
-
-**Features to check first.** A code scan flagged these as possibly not taught:
-
-| Feature | Where | Taught alternative if no lesson covers it |
-|---|---|---|
-| CSS custom properties `var(--…)` | `css/styles.css` (~137 uses), `css/features.css` | Write the palette hex values directly, as Stage 0 did |
-| `clamp()` | `css/styles.css` | Fixed sizes plus a `@media` query |
-| `:focus-visible` | `css/*.css` | `:focus` |
-| CSS Grid (`grid-template-*`) | `css/*.css` | Already referenced (lesson 33). Confirm the exact properties used are in it, or use Flexbox |
-| `<details>` / `<summary>` disclosures | `index.html` | A plain section, or a button that toggles a class (taught in the DOM event lessons) |
-| ARIA tabs (`role="tab"`, `aria-selected`) and arrow-key `keydown` handling | `index.html`, `js/operations.js` | Plain buttons that show or hide sections with `classList` |
-| `role="progressbar"` | `index.html` | A styled `div` with a text value |
-| `Array.forEach` | `js/operations.js` (2) | A `for` loop |
-| `Number.toFixed` | `js/operations.js` (4) | Only if taught. Otherwise round with `Math.round(x * 10) / 10` |
-
-Already fine: no arrow functions, `let`/`const`, template literals, timers, `Date`, browser storage, classes, modules, or libraries.
-
-**Done when:** `docs/course-audit.md` lists every feature with a lesson link, nothing is marked "not taught", and all tests and browser checks pass.
-
-### 1. Next: re-check the strategy story in Rush hour
-
-In Rush hour, RunwayIQ schedules all 17 flights with no diversions, but FIFO clears the runway about 30 minutes sooner after diverting 4 flights. Decide which trade-off the demo should present. If the wait times are unacceptable, look at `CONFIG.PRIORITY_WEIGHTS` in `engine/config.js` with a test per change in `tests/board-state.test.js`. Don't tune the weights only to win the comparison.
-
-### 2. Runway closures (planned and emergency)
-
-The permissions already exist in `js/auth/roles.js`: `plannedClose`, `emergencyClose`, and `reopen`. Nothing uses them yet.
-
-1. In `engine/scheduler.js`, accept a list of closure windows `{ startSec, endSec, reason }` in the options and skip any slot that overlaps one.
-2. Add a `closures` array to the board state in `engine/board-state.js` so the runway card can show "Closed until 14:35".
-3. Add an Admin form in `index.html` / `js/operations.js`: closure start, duration, and reason, plus a Reopen button. Gate it with `RunwayIQ.canRole(role, "plannedClose")` and record each change in the audit log.
-4. Emergency close starts now with an open-ended window. Reopen ends it at the current simulated time.
-5. Add tests in `tests/` covering a slot pushed past a closure and landings that turn MIN FUEL because of a closure.
-
-**Done when:** closing the runway for 15 minutes pushes every slot back, fuel alerts update, and reopening restores the sequence.
-
-### 3. Runway direction change (09 ↔ 27)
-
-The `setRunwayDirection` permission exists but is not used.
-
-1. Add `RunwayIQ.BOARD_RUNWAY_DIRECTION` (`"09"` or `"27"`) and show it on the runway card.
-2. A direction change blocks the runway for a configurable changeover time (add it to `engine/config.js`). Model this as a short closure, reusing item 2.
-3. Admin-only toggle with a reason, recorded in the audit log.
-
-### 4. Controller override and cancel
-
-The `override` and `cancel` permissions exist but are not used.
-
-1. **Override:** let Admin move a flight up or down one position. Store it as an explicit manual order constraint passed to the scheduler, not by editing scores, so "Why this slot?" can say "Placed here by Admin override: reason".
-2. **Cancel:** remove a departure from the queue (with a reason) and audit it.
-3. Add tests showing that an override is preserved after the schedule is recalculated.
-
-### 5. Export the session
-
-The `export` permission exists but is not used.
-
-1. Admin button: "Download session report".
-2. Build a plain-text or CSV string from the audit log, the current schedule, and the strategy comparison.
-3. Offer it through a `data:` link (`<a download>`). This doesn't need browser storage.
-
-### 6. Update the demo script
-
-`docs/demo-script.md` is still the Stage 0 skeleton. Rewrite it as a 5-minute walkthrough:
-
-1. Observer view: board, runway timeline, alerts.
-2. Pilot view: own flight tiles, declare MEDICAL, then switch to ATCO and see it jump the queue.
-3. ATCO: click a card → "Why this slot?".
-4. Admin: **Fuel emergency (BA118)** scenario, step +1 min a few times, show MAYDAY FUEL and the strategy comparison.
-5. Close on the audit log.
-
-### 7. Browser regression checks
-
-The engine has Node tests, but the UI has none.
-
-1. Add `tests/ui-checklist.md`: a manual checklist covering each role at 1280px and 390px, every form, every scenario, keyboard-only use, and no console errors.
-2. Run it by hand before each commit. Automated browser tools such as Playwright are outside the course-only rule, so don't add them.
-
-### 8. Accessibility pass
-
-Run a WCAG 2.1 AA check covering:
-
-- Colour contrast for amber and red chips on navy.
-- Focus order through the tabs and cards.
-- Screen-reader announcements for the toast and alerts.
-- `prefers-reduced-motion`.
-
-Fix any issues in `css/styles.css`.
+- [x] **0. Course-repo audit (`docs/course-audit.md`):** Audited every file against `CGXSwarrnim` and `CGxSU_Semester_1` (lessons 00–07), replaced non-taught CSS/HTML/JS features (`clamp()`, `color-mix()`, `:focus-visible`, `:has()`, `:is()`, `:where()`, `@container`, `<progress>`, ARIA tab roles, `Array.from`, `.every()`, `.some()`, `.closest()`, `.dataset`, `Number.isSafeInteger`, regex literals) with taught equivalents.
+- [x] **1. Rush hour comparison trade-off:** Documented in `docs/decisions.md` and added the `Scheduled` column to the comparison table so FIFO's 4 diversions vs RunwayIQ's 0 diversions are clear without tuning weights.
+- [x] **2. Runway closures (planned and emergency):** Added `closures` support to `engine/scheduler.js` and `engine/board-state.js`, Admin planned/emergency closure + reopen controls in the **Runway** tab, and closure banner/countdown on the Runway card.
+- [x] **3. Runway direction change (`09` ↔ `27`):** Added `BOARD_RUNWAY_DIRECTION` and `CONFIG.RUNWAY_CHANGEOVER_MIN` (3 min) changeover closure, Admin direction toggle with reason and audit entry.
+- [x] **4. Controller override and cancel:** Added Admin up/down 1-slot override constraints preserved across replanning (with `"Placed here by Admin override"` in **Why this slot?**) and departure cancellation in **Action**.
+- [x] **5. Session report export:** Added Admin **Download session report** button in **Session audit** exporting schedule, comparison, and audit entries via a `data:` download link.
+- [x] **6. Updated demo script (`docs/demo-script.md`):** Rewrote as a 5-minute walkthrough across Observer, Pilot, ATCO, Admin, and Audit.
+- [x] **7. Browser regression checklist (`tests/ui-checklist.md`):** Added manual verification checklist for 1280px and 390px across all roles and forms.
+- [x] **8. Accessibility pass (WCAG 2.1 AA):** Verified >= 6.4:1 contrast for amber, red, and muted text on `#0B1220` and `#151F32`, unified `:focus` outlines, `aria-live="polite"` announcements, and `prefers-reduced-motion` rules.
 
 ### 9. Publish
 
@@ -215,19 +127,21 @@ cat engine/{config,utils}.js js/data/store.js tests/{assert,audit.test}.js | nod
 
 - No live flight feed or operational runway guidance.
 - No automatic clock timer, APIs, browser storage, real timestamps, passwords, or real authentication.
-- No runway closures.
 - No JavaScript dependencies or frameworks.
 
 ## File-by-file explanation
 
-- `index.html` - Main Flow Board page. Uses semantic structure (`header`, `nav`, `main`, `section`, `article`, `footer`) with role panels, forms, alerts, and the landing queue, runway sequence, and takeoff queue. Loads the local scripts in order.
+- `index.html` - Main Flow Board page. Uses semantic structure (`header`, `nav`, `main`, `section`, `article`, `footer`) with role panels, forms, alerts, runway closure/direction controls, and the landing queue, runway sequence, and takeoff queue. Loads the local scripts in order.
 - `login.html` - Demo sign-in information page. Links to the role picker; it does not collect credentials.
-- `css/styles.css` - Shared stylesheet. Defines the exact RunwayIQ palette, base typography, layout with Flexbox, card/panel styling with rounded corners, and a media query for small screens.
-- `css/features.css` - Stage 4 clock, scenario, comparison, alert, and explanation panel styling.
+- `css/styles.css` - Shared stylesheet. Defines the exact RunwayIQ palette, base typography, layout with Flexbox/Grid, card/panel styling, WCAG AA contrast, and media queries for small screens and `prefers-reduced-motion`.
+- `css/features.css` - Operations tabs, toast, closures, override controls, and scenario/comparison layout styling.
+- `css/insights.css` - Strategy comparison table and "Why this slot?" score bar styling.
 - `README.md` - This file. Explains how to open, file responsibilities, and course references.
-- `docs/decisions.md` - Stage 0–4 scope and implementation decisions.
-- `docs/demo-script.md` - Simple presentation/demo script skeleton.
+- `docs/course-audit.md` - Line-by-line mapping of HTML, CSS, DOM, and JS features to the course lessons.
+- `docs/decisions.md` - Stage 0–5 scope and implementation decisions.
+- `docs/demo-script.md` - 5-minute walkthrough script across all demo roles.
 - `docs/engine-walkthrough.md` - Stage 1 rule explanation and worked examples.
+- `tests/ui-checklist.md` - Manual browser regression checklist for 1280px and 390px viewports.
 - `engine/` - Stage 1 plain JavaScript configuration, scheduling, fuel, priority, traffic, and baseline files.
 - `engine/board-state.js` and `js/app.js` - Stage 2 snapshot and Stage 3 browser board behavior.
 - `js/auth/roles.js`, `js/auth/session.js`, and `js/data/store.js` - Demo roles, page-session state, and in-memory audit entries.
@@ -254,7 +168,11 @@ HTML lesson references:
 
 - [01.Introduction_To_HTML_And_CSS.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/01.Introduction_To_HTML_And_CSS/01.Introduction_To_HTML_And_CSS.md) - basic HTML document structure.
 - [05.Linking/01.Linking.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/05.Linking/01.Linking.md) - page links/navigation between `index.html` and `login.html`.
-- [11.Sementic_Elements/01.Sementic_Elements.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/11.Sementic_Elements/01.Sementic_Elements.md) - semantic layout elements like `header`, `nav`, `main`, `section`, `article`, `footer`.
+- [06.Table/01.Table.md](https://github.com/codinggita/CGXSwarrnim/tree/main/Semester-1/HTML_CSS_JS/HTML/06.Table) - strategy comparison table structure.
+- [07.List/01.List.md](https://github.com/codinggita/CGXSwarrnim/tree/main/Semester-1/HTML_CSS_JS/HTML/07.List) - queue, alert, timeline, and audit lists (`ol`, `ul`, `dl`).
+- [11.Sementic_Elements/01.Sementic_Elements.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/11.Sementic_Elements/01.Sementic_Elements.md) - semantic layout elements (`header`, `nav`, `main`, `section`, `article`, `footer`, `details`, `summary`).
+- [12.Entities_And_Symbols/01.Entities_And_Symbols.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/HTML/12.Entities_And_Symbols/01.Entities_And_Symbols.md) - symbols and `aria-label` usage.
+- [13.Form/01.Form.md](https://github.com/codinggita/CGXSwarrnim/tree/main/Semester-1/HTML_CSS_JS/HTML/13.Form) - labeled form inputs, selects, validation attributes, and buttons.
 
 CSS lesson references:
 
@@ -264,21 +182,30 @@ CSS lesson references:
 - [07.CSS_Margin_Padding/01.CSS_Margin_Padding.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/07.CSS_Margin_Padding/01.CSS_Margin_Padding.md) - spacing.
 - [09.CSS_Box_Model/01.CSS_Box_Model.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/09.CSS_Box_Model/01.CSS_Box_Model.md) - box sizing, padding, border, margin.
 - [15.CSS_Display/01.CSS_Display.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/15.CSS_Display/01.CSS_Display.md) - block/flex display behavior.
-- [22.CSS_Navbar/01.CSS_Navbar.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/22.CSS_Navbar/01.CSS_Navbar.md) - simple navigation bar styling.
+- [17.CSS_Positions/01.CSS_Positions.md](https://github.com/codinggita/CGXSwarrnim/tree/main/Semester-1/HTML_CSS_JS/CSS/17.CSS_Positions) - relative/absolute/fixed positioning for bars, dropdowns, and toast.
+- [19.CSS_Pseudo_Class/01.CSS_pseudo_Class.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/19.CSS_Pseudo_Class/01.CSS_pseudo_Class.md) - `:hover`, `:focus`, `:disabled`, `:empty`.
+- [22.CSS_Navbar/01.CSS_Navbar.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/22.CSS_Navbar/01.CSS_Navbar.md) - simple navigation bar styling and ARIA attributes.
 - [26.CSS_Media_queries/01.CSS_Media_queries.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/26.CSS_Media_queries/01.CSS_Media_queries.md) - responsive behavior for small screens.
 - [32.CSS_Flex/01.CSS_Flex.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/32.CSS_Flex/01.CSS_Flex.md) - flex layout for the header and board cards.
 - [33.CSS_Grid/01.CSS_Grid.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/33.CSS_Grid/01.CSS_Grid.md) - grid layout for the board and summary cards.
+- [36.CSS_Variables/01.CSS_Variables.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/36.CSS_Variables/01.CSS_Variables.md) - `:root` custom properties and `var()`.
+- [37.CSS_Clip_Path/01.CSS_Clip_Path.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/CSS/37.CSS_Clip_Path/01.CSS_Clip_Path.md) - `clip-path: inset(50%)` for `.visually-hidden`.
 
-Stage 3 DOM lesson references:
+Stage 3–5 DOM lesson references:
 
 - [01.introduction_to_DOM.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/Javascript_DOM/01.Introduction_to%20DOM/01.introduction_to_DOM.md) - finding and updating page elements.
-- [01.Event_Listeners.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/Javascript_DOM/02.Event_Listeners/01.Event_Listeners.md) - responding to role and logout buttons.
-- [01.Create_Elements.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/Javascript_DOM/03.Create_Element/01.Create_Elements.md) - adding audit entries to the page.
+- [01.Event_Listeners.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/Javascript_DOM/02.Event_Listeners/01.Event_Listeners.md) - responding to role, form, tab, and action events.
+- [01.Create_Elements.md](https://github.com/codinggita/CGXSwarrnim/blob/main/Semester-1/HTML_CSS_JS/Javascript_DOM/03.Create_Element/01.Create_Elements.md) - creating elements, `classList`, `setAttribute`, `prepend`, `forEach`.
 
-Stage 1 JavaScript reference scope (lessons 00-07 only):
+JavaScript reference scope (lessons 00-07 only):
 
 - [00.Introduction_to_JavaScript.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/00.Introduction_to_JavaScript/Introduction_to_JavaScript.md)
 - [01.Variables_And_Data_Types.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/01.Variables_And_Data_Types/Variables_And_Data_Types.md)
+- [02.Operators.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/02.Operators/Operators.md)
+- [03.JS_Conditional_Statements.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/03.Control_Structures_Conditionals/JS_Conditional_Statements.md)
+- [04.Control_Structures_Loop.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/04.Control_Structures_Loop/Control_Structures_Loop.md)
 - [05.functions_and_scope/01.functions.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/05.functions_and_scope/01.functions.md)
+- [06.array_and_objects/02.array_methods.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/06.array_and_objects/02.array_methods.md)
+- [07.error_handling_and_debugging/01. Error_Handling_&_Debugging.md](https://github.com/codinggita/CGxSU_Semester_1/blob/main/Semester_1/javascript_for_backend%28sem_01%29/sem_01/07.error_handling_and_debugging/01.%20Error_Handling_%26_Debugging.md)
 
-Stages 1–4 use plain JavaScript constructs from lessons 00–07 and classic script tags. The role demo keeps state in memory; it does not use browser storage, date APIs, external APIs, or modules.
+Stages 1–5 use plain JavaScript constructs from lessons 00–07 and classic script tags. The role demo keeps state in memory; it does not use browser storage, date APIs, external APIs, or modules.

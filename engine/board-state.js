@@ -73,9 +73,11 @@ RunwayIQ.getBoardAlerts = function getBoardAlerts(now, flights, result) {
   var nowStatus;
   var slotStatus;
   var status;
+  var scheduledIds = [];
   var i;
   for (i = 0; i < result.schedule.length; i++) {
     slot = result.schedule[i];
+    scheduledIds.push(slot.id);
     if (slot.endSec <= now) continue;
     flight = RunwayIQ.findFlightById(flights, slot.id);
     if (flight === null) continue;
@@ -112,17 +114,47 @@ RunwayIQ.getBoardAlerts = function getBoardAlerts(now, flights, result) {
       });
     }
   }
+  for (i = 0; i < flights.length; i++) {
+    flight = flights[i];
+    if (scheduledIds.indexOf(flight.id) >= 0) continue;
+    if (flight.operation === "LAND") {
+      nowStatus = RunwayIQ.getFuelStatus(flight, RunwayIQ.getFuelAtSimTime(flight, now));
+      if (nowStatus !== "OK") {
+        alerts.push({
+          alertId: "FUEL:" + flight.id,
+          type: nowStatus,
+          flightId: flight.id,
+          message: flight.id + " · " + nowStatus + " (unscheduled)"
+        });
+      }
+    }
+    if (flight.emergencyType === "MAYDAY" || flight.emergencyType === "MEDICAL") {
+      alerts.push({
+        alertId: "EMERGENCY:" + flight.id,
+        type: flight.emergencyType,
+        flightId: flight.id,
+        message: flight.id + " · " + flight.emergencyType + " declared"
+      });
+    }
+  }
   return alerts;
 };
 
-RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, inputSlots, fixedScheduleResult) {
+RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, inputSlots, fixedScheduleResult, closures, runwayDirection) {
   var now = simTimeSec;
   var flights = inputFlights || RunwayIQ.BASELINE.flights;
   var slots = inputSlots || RunwayIQ.BASELINE.existingSlots;
+  var closureList = closures || [];
+  var direction = runwayDirection || RunwayIQ.BOARD_RUNWAY_DIRECTION || RunwayIQ.CONFIG.DEFAULT_RUNWAY_DIRECTION || "09";
   var result;
   var allSlots;
   var activeSlot = null;
   var nextSlot = null;
+  var activeClosure = null;
+  var nextClosure = null;
+  var visibleClosures = [];
+  var closure;
+  var closureEnd;
   var arrivals = [];
   var departures = [];
   var queueCount = 0;
@@ -146,11 +178,32 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
     result = RunwayIQ.scheduleFlights(flights, {
       simTimeSec: RunwayIQ.BASELINE.simTimeSec,
       existingSlots: slots,
+      closures: closureList,
       strategy: "RUNWAYIQ"
     });
   }
   allSlots = result.schedule;
   bookingTime = result.simTimeSec;
+
+  for (i = 0; i < closureList.length; i++) {
+    closure = closureList[i];
+    closureEnd = typeof closure.endSec === "number" ? closure.endSec : Infinity;
+    if (closureEnd <= now) continue;
+    visibleClosures.push({
+      id: closure.id,
+      kind: closure.kind || "PLANNED",
+      startSec: closure.startSec,
+      endSec: closure.endSec,
+      startText: RunwayIQ.formatSlotClock(closure.startSec),
+      endText: typeof closure.endSec === "number" ? RunwayIQ.formatSlotClock(closure.endSec) : null,
+      reason: closure.reason || ""
+    });
+    if (closure.startSec <= now && now < closureEnd) {
+      if (activeClosure === null) activeClosure = visibleClosures[visibleClosures.length - 1];
+    } else if (closure.startSec > now && nextClosure === null) {
+      nextClosure = visibleClosures[visibleClosures.length - 1];
+    }
+  }
 
   for (i = 0; i < allSlots.length; i++) {
     entry = allSlots[i];
@@ -215,8 +268,12 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
   state = {
     simTimeSec: now,
     clockText: RunwayIQ.secondsToClock(now),
+    runwayDirection: direction,
+    closures: visibleClosures,
+    activeClosure: activeClosure,
+    nextClosure: nextClosure,
     activeSlot: RunwayIQ.describeBoardSlot(activeSlot),
-    runwayState: activeSlot === null ? "CLEAR" : "OCCUPIED",
+    runwayState: activeClosure !== null ? "CLOSED" : (activeSlot === null ? "CLEAR" : "OCCUPIED"),
     runwayCountdownSec: 0,
     nextSlot: RunwayIQ.describeBoardSlot(nextSlot),
     arrivals: arrivals,
@@ -231,7 +288,9 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
     fuelThresholdText: RunwayIQ.getBoardFuelThresholdText()
   };
 
-  if (activeSlot !== null) {
+  if (activeClosure !== null) {
+    state.runwayCountdownSec = typeof activeClosure.endSec === "number" ? activeClosure.endSec - now : 0;
+  } else if (activeSlot !== null) {
     state.runwayCountdownSec = activeSlot.endSec - now;
   } else if (nextSlot !== null) {
     state.runwayCountdownSec = nextSlot.startSec - now;
