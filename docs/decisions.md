@@ -34,11 +34,24 @@
 - Use a responsive card layout, readable text labels with status colors, visible keyboard focus, and a CSS-only runway strip. Keep the board and sign-in styling separate through board-scoped CSS.
 - Keep Stage 2 limited to the board view and manual clock step; do not add later-stage features such as persistence, live APIs, or strategy controls.
 
-## Stage 3 role demo decisions
+## Stage 3 role demo decisions (historical baseline)
 
 - Keep the role picker on `index.html` and use ordinary page anchors to reach it from the top navigation and the informational `login.html` page. The separate page remains labeled **Demo mode · not secure** and collects no credentials.
-- Seed the demo with five in-memory identities: `observer`, `pilot.6E442`, `atco`, `supervisor`, and `admin`. Start in a Guest view with read-only Observer permissions; logout returns to that view.
-- Keep the role picker available, while hiding role-specific panels until the matching role is selected. Pilot sees only flight `6E442` and its own slot and fuel status. Admin sees the audit list. Supervisor and Admin can advance the simulation clock; other roles cannot.
+- Use four in-memory identities: `observer`, `pilot.6E442`, `atco`, and `admin`. Start in a Guest view with read-only Observer permissions. Logout returns to that view.
+- Keep the role picker available and show panels by permission. Pilot sees flight `6E442` and its own slot and fuel status. Admin sees the audit list and advances the clock.
 - Wrap operational data in `#board-dashboard`; Pilot sees the pilot panel in place of the general board. The dashboard, role, and audit state reset on page reload.
 - Keep audit entries in memory for the current page session and label them with simulation time only. Do not add browser storage, real timestamp APIs, passwords, or external authentication.
 - Limit Stage 3 to this role demonstration and its views; do not add later-stage persistence or live operations.
+
+## Stage 4 interactions
+
+- Admin is the only role that can advance the simulation clock, choose the manual step size, or divert a flight. ATCO and Admin can use the shared flight forms, alerts, and slot explanation panel.
+- Let ATCO and Admin add flight details and apply a selected flight action with a reason. Keep the fields labeled and validate through native form constraints and clear status messages.
+- Keep the Pilot declaration form limited to the assigned `6E442` flight and MAYDAY/MEDICAL types. Do not expose the general operations board or action form to the Pilot.
+- Provide a flight selector for the scheduler's “Why this slot?” score components and a polite live alerts list. Keep action feedback in an accessible status toast.
+- Offer 1, 5, and 20 sim-second manual steps and a one-minute shortcut. Preserve started slots as time advances.
+- Preserve started slots on replan. Take next confirms the engine's next slot for a landing projected below reserve. Track acknowledged alerts for staff and count unacknowledged alerts in the KPI and Observer list.
+- Show seconds on non-minute slot boundaries. Use `badgeText` for the card's status badge. It uses the more urgent of current and projected fuel unless a declared emergency or departure priority supplies the badge.
+- Demonstrate `BA118` with a Medium class, 30 minutes of fuel, and a 15-minute alternate time; do not divert it because it cannot reach the alternate with reserve. Routine flights remain in the schedule.
+- Keep scenario and comparison drafts outside the Stage 4 interactions review.
+- Reserve manual diversion for Admin. Keep a projected reserve breach visible until the flight lands or Admin diverts it.

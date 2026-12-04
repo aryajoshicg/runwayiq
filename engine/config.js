@@ -54,13 +54,15 @@ RunwayIQ.CONFIG = {
   },
   CO2_MULTIPLIER: 3.16,
   OVERWAIT_TAKEOFF_MIN: 20,
+  FUEL_URGENCY_MARGIN_MIN: 30,
   PRIORITY_WEIGHTS: {
-    emergency: 100000,
     fuel: 100,
     wait: 200,
     landing: 50,
     holding: 0.01,
-    slotSize: 5
+    // Spend one minute of waiting credit for each minute added to the runway timeline.
+    slotSize: 200,
+    wakeGap: 200
   },
   PRIORITY_TIERS: {
     MAYDAY: 500,

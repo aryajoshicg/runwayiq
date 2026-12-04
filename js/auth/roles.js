@@ -8,7 +8,6 @@ RunwayIQ.DEMO_USERS = [
   { userId: "observer", displayName: "Observer", role: "Observer", flightId: null },
   { userId: "pilot.6E442", displayName: "Pilot 6E442", role: "Pilot", flightId: "6E442" },
   { userId: "atco", displayName: "Air traffic controller", role: "ATCO", flightId: null },
-  { userId: "supervisor", displayName: "Supervisor", role: "Supervisor", flightId: null },
   { userId: "admin", displayName: "Administrator", role: "Admin", flightId: null }
 ];
 
@@ -16,7 +15,6 @@ RunwayIQ.ROLE_PERMISSIONS = [
   { role: "Observer", staffLevel: 0, viewBoard: true, viewOwnFlight: false, requestOwnFlight: false, declareEmergencyForOwnFlight: false },
   { role: "Pilot", staffLevel: 0, viewBoard: false, viewOwnFlight: true, requestOwnFlight: true, declareEmergencyForOwnFlight: true },
   { role: "ATCO", staffLevel: 1, viewBoard: true, viewOwnFlight: false, requestOwnFlight: false, declareEmergencyForOwnFlight: false },
-  { role: "Supervisor", staffLevel: 2, viewBoard: true, viewOwnFlight: false, requestOwnFlight: false, declareEmergencyForOwnFlight: false },
   { role: "Admin", staffLevel: 3, viewBoard: true, viewOwnFlight: false, requestOwnFlight: false, declareEmergencyForOwnFlight: false }
 ];
 
@@ -25,16 +23,17 @@ RunwayIQ.STAFF_ACTION_LEVELS = [
   { action: "addFlight", level: 1 },
   { action: "clearFlight", level: 1 },
   { action: "goAround", level: 1 },
+  { action: "declareEmergency", level: 1 },
   { action: "acknowledgeAlert", level: 1 },
   { action: "prioritizeMayday", level: 1 },
   { action: "reorderQueue", level: 1 },
-  { action: "advanceSimulation", level: 2 },
-  { action: "override", level: 2 },
-  { action: "divert", level: 2 },
-  { action: "setRunwayDirection", level: 2 },
-  { action: "emergencyClose", level: 2 },
-  { action: "scenario", level: 2 },
-  { action: "compareStrategies", level: 2 },
+  { action: "advanceSimulation", level: 3 },
+  { action: "override", level: 3 },
+  { action: "divert", level: 3 },
+  { action: "setRunwayDirection", level: 3 },
+  { action: "emergencyClose", level: 3 },
+  { action: "scenario", level: 3 },
+  { action: "compareStrategies", level: 3 },
   { action: "plannedClose", level: 3 },
   { action: "reopen", level: 3 },
   { action: "cancel", level: 3 },

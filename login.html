@@ -10,36 +10,26 @@
   <header class="site-header">
     <div class="brand">
       <p class="brand-name">RunwayIQ</p>
-      <p class="brand-tagline">Flow Board</p>
+      <span class="demo-tag">Simulation</span>
     </div>
     <nav class="site-nav" aria-label="Main navigation">
       <ul>
         <li><a href="index.html">Flow Board</a></li>
-        <li><a href="index.html#role-picker">Sign In</a></li>
+        <li><a class="active-link" href="index.html#role-picker">Sign In</a></li>
       </ul>
     </nav>
   </header>
 
-  <main class="page-main">
-    <section class="login-section">
-      <article class="panel-card login-card">
-        <header class="card-header">
-          <h1>Demo sign-in</h1>
-          <p class="status-label status-warn">Demo mode · not secure</p>
-        </header>
-        <div class="card-body">
-          <p class="muted-text">This page explains the role demo. It does not collect credentials, create an account, or keep a role after you reload.</p>
-
-          <p>Choose a demo role on the Flow Board. Role selection is temporary and stored only while this page is open.</p>
-          <p><a class="login-role-link" href="index.html#role-picker">Choose a demo role</a></p>
-          <p><a href="index.html">Back to Flow Board</a></p>
-        </div>
-      </article>
-    </section>
+  <main class="page-main login-main">
+    <article class="login-card" aria-labelledby="login-title">
+      <p class="status-chip status-warn">Demo mode · not secure</p>
+      <h1 id="login-title">Demo sign-in</h1>
+      <p>Explore the simulation as an Observer, Pilot, ATCO or Admin. Choose a role without entering credentials. Reloading the Flow Board returns you to the Guest view.</p>
+      <div class="login-actions">
+        <a class="login-role-link" href="index.html#role-picker">Choose a demo role</a>
+        <a href="index.html">Back to Flow Board</a>
+      </div>
+    </article>
   </main>
-
-  <footer class="site-footer">
-    <p>RunwayIQ Stage 0 - Demo Sign-In Shell</p>
-  </footer>
 </body>
 </html>

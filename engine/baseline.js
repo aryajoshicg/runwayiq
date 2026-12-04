@@ -94,6 +94,6 @@ RunwayIQ.BASELINE_EXPECTED_ORDER = [
   "UK811",
   "SG120",
   "EK501",
-  "QR556",
-  "AI877"
+  "AI877",
+  "QR556"
 ];

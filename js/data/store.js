@@ -6,13 +6,27 @@ var RunwayIQ = RunwayIQ || {};
 
 RunwayIQ.DEMO_AUDIT_LOG = [];
 
-RunwayIQ.recordDemoAudit = function recordDemoAudit(userId, role, simTimeSec, action) {
-  RunwayIQ.DEMO_AUDIT_LOG.push({
+RunwayIQ.recordDemoAudit = function recordDemoAudit(userId, role, simTimeSec, action, targetId, reason) {
+  var entry = {
     userId: userId,
     role: role,
     simTimeSec: simTimeSec,
     action: action
-  });
+  };
+  if (targetId !== undefined && targetId !== null && targetId !== "") entry.targetId = targetId;
+  if (reason !== undefined && reason !== null && reason !== "") entry.reason = reason;
+  RunwayIQ.DEMO_AUDIT_LOG.push(entry);
+};
+
+RunwayIQ.recordDemoSimStep = function recordDemoSimStep(userId, role, startSec, endSec) {
+  var log = RunwayIQ.DEMO_AUDIT_LOG;
+  var previous = log[log.length - 1];
+  if (previous && previous.action === "SIM step" && previous.userId === userId &&
+      previous.role === role && previous.simTimeSec === startSec) {
+    previous.simTimeSec = endSec;
+  } else {
+    log.push({ userId: userId, role: role, startSec: startSec, simTimeSec: endSec, action: "SIM step" });
+  }
 };
 
 RunwayIQ.getDemoAuditLog = function getDemoAuditLog() {
@@ -23,7 +37,10 @@ RunwayIQ.getDemoAuditLog = function getDemoAuditLog() {
       userId: RunwayIQ.DEMO_AUDIT_LOG[i].userId,
       role: RunwayIQ.DEMO_AUDIT_LOG[i].role,
       simTimeSec: RunwayIQ.DEMO_AUDIT_LOG[i].simTimeSec,
-      action: RunwayIQ.DEMO_AUDIT_LOG[i].action
+      startSec: RunwayIQ.DEMO_AUDIT_LOG[i].startSec,
+      action: RunwayIQ.DEMO_AUDIT_LOG[i].action,
+      targetId: RunwayIQ.DEMO_AUDIT_LOG[i].targetId || "",
+      reason: RunwayIQ.DEMO_AUDIT_LOG[i].reason || ""
     });
   }
   return copy;

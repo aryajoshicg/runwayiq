@@ -30,6 +30,9 @@ RunwayIQ.getEarliestStartForCandidate = function getEarliestStartForCandidate(fl
   if (flight.requestTimeSec > earliest) {
     earliest = flight.requestTimeSec;
   }
+  if (typeof flight.readyAfterSec === "number" && flight.readyAfterSec > earliest) {
+    earliest = flight.readyAfterSec;
+  }
   if (lastSlot) {
     gapMin = RunwayIQ.getWakeGapMinutes(lastSlot.wake, flight.wake);
     gapSec = RunwayIQ.minutesToSeconds(gapMin);
@@ -72,28 +75,74 @@ RunwayIQ.hasOverlapAgainstSlots = function hasOverlapAgainstSlots(startSec, endS
   return false;
 };
 
-RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simTimeSec, lastSlot) {
+RunwayIQ.countReserveLosses = function countReserveLosses(slot, landings, simTimeSec) {
+  var losses = 0;
+  var i;
+  var landing;
+  var start;
+  for (i = 0; i < landings.length; i++) {
+    landing = landings[i];
+    if (landing.id === slot.id) continue;
+    start = RunwayIQ.getEarliestStartForCandidate(landing, slot, simTimeSec);
+    if (RunwayIQ.getProjectedFuelAtStart(landing, simTimeSec, start) < RunwayIQ.getReserveMinutes(landing.wake)) {
+      losses += 1;
+    }
+  }
+  return losses;
+};
+
+RunwayIQ.getFollowingWakeDelay = function getFollowingWakeDelay(slot, candidates) {
+  var earliest = Infinity;
+  var noWake = Infinity;
+  var i;
+  var flight;
+  var withGapStart;
+  var openStart;
+  for (i = 0; i < candidates.length; i++) {
+    flight = candidates[i];
+    if (flight.id === slot.id) continue;
+    withGapStart = RunwayIQ.getEarliestStartForCandidate(flight, slot, slot.endSec);
+    openStart = RunwayIQ.getEarliestStartForCandidate(flight, null, slot.endSec);
+    if (withGapStart < earliest) earliest = withGapStart;
+    if (openStart < noWake) noWake = openStart;
+  }
+  return earliest === Infinity ? 0 : (earliest - noWake) / 60;
+};
+
+RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings) {
   var i;
   var flight;
   var earliestStart;
-  var tier;
-  var score;
+  var noWakeStart;
+  var wakeDelay;
+  var slot;
+  var openSec = lastSlot && lastSlot.endSec > simTimeSec ? lastSlot.endSec : simTimeSec;
+  var breakdown;
   var info;
   var best = null;
   var bestInfo = null;
+  var choices = [];
 
   for (i = 0; i < candidates.length; i++) {
     flight = candidates[i];
     earliestStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
-    tier = RunwayIQ.getPriorityTier(flight, simTimeSec, earliestStart);
-    score = RunwayIQ.getOrdinaryScore(flight, simTimeSec, earliestStart);
+    noWakeStart = RunwayIQ.getEarliestStartForCandidate(flight, null, openSec);
+    wakeDelay = (earliestStart - noWakeStart) / 60;
+    if (strategy === "RUNWAYIQ") {
+      slot = RunwayIQ.buildScheduleEntry(flight, earliestStart);
+      // Count the separation that would delay the earliest next opening.
+      wakeDelay += RunwayIQ.getFollowingWakeDelay(slot, candidates);
+    }
+    breakdown = RunwayIQ.getOrdinaryScoreBreakdown(flight, simTimeSec, earliestStart, wakeDelay);
 
     info = {
       flight: flight,
       earliestStart: earliestStart,
-      tierName: tier.name,
-      tierRank: tier.rank,
-      score: score,
+      tierName: breakdown.safetyTier,
+      tierRank: breakdown.safetyRank,
+      reserveLossCount: 0,
+      score: breakdown.totalScore,
+      breakdown: breakdown,
       requestTimeSec: flight.requestTimeSec,
       id: flight.id
     };
@@ -110,6 +159,15 @@ RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simT
         bestInfo = info;
       }
     } else if (strategy === "RUNWAYIQ") {
+      // Compare only landings that can still reach reserve if booked now.
+      info.reserveLossCount = RunwayIQ.countReserveLosses(slot, feasibleLandings || [], simTimeSec);
+      choices.push({
+        id: info.id,
+        tierRank: info.tierRank,
+        reserveLossCount: info.reserveLossCount,
+        breakdown: info.breakdown,
+        requestTimeSec: info.requestTimeSec
+      });
       if (best === null || RunwayIQ.compareCandidates(info, bestInfo) < 0) {
         best = flight;
         bestInfo = info;
@@ -121,7 +179,8 @@ RunwayIQ.selectNextFlight = function selectNextFlight(candidates, strategy, simT
 
   return {
     flight: best,
-    info: bestInfo
+    info: bestInfo,
+    choices: choices
   };
 };
 
@@ -169,6 +228,7 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var opts = options || {};
   var simTimeSec = opts.simTimeSec;
   var strategy = opts.strategy || "RUNWAYIQ";
+  var automaticDiversion = opts.requireDiversionApproval !== true;
   var flights = RunwayIQ.cloneFlights(inputFlights);
   var slots = RunwayIQ.cloneSlots(opts.existingSlots || []);
   var alerts = [];
@@ -181,6 +241,9 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var safetyPass;
   var candidates;
   var readyCandidates;
+  var feasibleLandings;
+  var readyAt;
+  var runwayOpen;
   var usable;
   var selection;
   var selected;
@@ -193,6 +256,8 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
   var idx;
   var details;
   var projectedFuel;
+  var previousEntry = null;
+  var previousChoices = [];
 
   if (typeof simTimeSec !== "number") {
     throw "scheduleFlights requires options.simTimeSec";
@@ -214,7 +279,8 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
         simTimeSec,
         { fuelAtSim: evalAtSim.fuelAtSim, reserveMin: evalAtSim.reserveMin, divertPossible: evalAtSim.divertPossible });
     }
-    if (flight.operation === "LAND" && evalAtSim.fuelAtSim < evalAtSim.reserveMin && evalAtSim.divertPossible) {
+    if (automaticDiversion && flight.operation === "LAND" &&
+        evalAtSim.fuelAtSim < evalAtSim.reserveMin && evalAtSim.divertPossible) {
       diverted.push({
         id: flight.id,
         reason: "DIVERTED",
@@ -240,17 +306,20 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
     }
 
     lastSlot = RunwayIQ.findLastSlot(schedule);
+    // Projected requests become ready as the runway timeline advances.
+    runwayOpen = RunwayIQ.ceilToMinute(lastSlot && lastSlot.endSec > simTimeSec ? lastSlot.endSec : simTimeSec);
     candidates = [];
     readyCandidates = [];
+    feasibleLandings = [];
     for (i = 0; i < remaining.length; i++) {
       flight = remaining[i];
       actualStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
       usable = RunwayIQ.isUsableAtStart(flight, simTimeSec, actualStart);
-      if (usable.usable || (flight.operation === "LAND" && !usable.divertPossible)) {
+      if (flight.operation === "LAND" && usable.usable) feasibleLandings.push(flight);
+      if (usable.usable || (flight.operation === "LAND" && (!automaticDiversion || !usable.divertPossible))) {
         candidates.push(flight);
-        if (flight.requestTimeSec <= simTimeSec) {
-          readyCandidates.push(flight);
-        }
+        readyAt = RunwayIQ.getEarliestStartForCandidate(flight, null, simTimeSec);
+        if (readyAt <= runwayOpen) readyCandidates.push(flight);
       }
     }
 
@@ -265,7 +334,8 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
         actualStart = RunwayIQ.getEarliestStartForCandidate(flight, lastSlot, simTimeSec);
         evalAtSim = RunwayIQ.evaluateFlightAtTime(flight, simTimeSec);
         projectedFuel = RunwayIQ.getProjectedFuelAtStart(flight, simTimeSec, actualStart);
-        if (flight.operation === "LAND" && projectedFuel < evalAtSim.reserveMin && evalAtSim.divertPossible) {
+        if (automaticDiversion && flight.operation === "LAND" &&
+            projectedFuel < evalAtSim.reserveMin && evalAtSim.divertPossible) {
           diverted.push({
             id: flight.id,
             reason: "DIVERTED_LATE",
@@ -288,7 +358,7 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
       break;
     }
 
-    selection = RunwayIQ.selectNextFlight(candidates, strategy, simTimeSec, lastSlot);
+    selection = RunwayIQ.selectNextFlight(candidates, strategy, simTimeSec, lastSlot, feasibleLandings);
     selected = selection.flight;
     info = selection.info;
     actualStart = info.earliestStart;
@@ -317,6 +387,8 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
       projectedFuelAtStart: RunwayIQ.getProjectedFuelAtStart(selected, simTimeSec, entry.startSec)
     };
     details.projectedFuelStatus = RunwayIQ.getFuelStatus(selected, details.projectedFuelAtStart);
+    details.priorityBreakdown = info.breakdown;
+    details.reserveLossCount = info.reserveLossCount;
     entry.details = details;
     entry.alerts = [];
 
@@ -333,6 +405,17 @@ RunwayIQ.scheduleFlights = function scheduleFlights(inputFlights, options) {
         selected.id + " takeoff over-wait preemption", entry.startSec, details);
     }
 
+    if (previousEntry && strategy === "RUNWAYIQ") {
+      previousEntry.details.nextChoice = { id: entry.id, candidate: null };
+      for (i = 0; i < previousChoices.length; i++) {
+        if (previousChoices[i].id === entry.id) {
+          previousEntry.details.nextChoice.candidate = previousChoices[i];
+          break;
+        }
+      }
+    }
+    previousEntry = entry;
+    previousChoices = selection.choices;
     schedule.push(entry);
 
     // remove selected from remaining

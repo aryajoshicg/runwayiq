@@ -41,38 +41,84 @@ RunwayIQ.getPriorityTier = function getPriorityTier(flight, simTimeSec, projecte
   return { name: "NORMAL", rank: tiers.NORMAL };
 };
 
-RunwayIQ.getOrdinaryScore = function getOrdinaryScore(flight, simTimeSec, startSec) {
+RunwayIQ.getOrdinaryScoreBreakdown = function getOrdinaryScoreBreakdown(flight, simTimeSec, startSec, wakeDelayMin) {
   var weights = RunwayIQ.CONFIG.PRIORITY_WEIGHTS;
   var fuelAtStart = RunwayIQ.getProjectedFuelAtStart(flight, simTimeSec, startSec);
   var waitMin = RunwayIQ.getWaitMinutes(flight, simTimeSec);
+  var tier = RunwayIQ.getPriorityTier(flight, simTimeSec, startSec);
   var landingBonus = 0;
   var holdingRate = RunwayIQ.CONFIG.HOLDING_KG_PER_MIN[flight.wake];
   var slotSize = RunwayIQ.getOperationDurationMinutes(flight.operation, flight.wake);
   var fuelUrgency = 0;
-  var score;
+  var fuelMargin = null;
+  var fuelScore;
+  var waitScore;
+  var holdingScore;
+  var durationPenalty;
+  var wakePenalty;
+  var totalScore;
+  var currentFuel;
+  var currentFuelStatus;
+  var projectedFuelStatus;
+  var divertPossible = false;
 
-  if (waitMin < 0) {
-    waitMin = 0;
-  }
+  wakeDelayMin = wakeDelayMin || 0;
   if (flight.operation === "LAND") {
     landingBonus = weights.landing;
-    // Lower projected fuel means higher urgency. Clamp to avoid negative fuel.
-    fuelUrgency = RunwayIQ.CONFIG.FUEL_THRESHOLDS.OK_MIN - fuelAtStart;
+    fuelMargin = fuelAtStart - RunwayIQ.getReserveMinutes(flight.wake);
+    fuelUrgency = RunwayIQ.CONFIG.FUEL_URGENCY_MARGIN_MIN - fuelMargin;
     if (fuelUrgency < 0) fuelUrgency = 0;
+    currentFuel = RunwayIQ.getFuelAtSimTime(flight, simTimeSec);
+    currentFuelStatus = RunwayIQ.getFuelStatus(flight, currentFuel);
+    projectedFuelStatus = RunwayIQ.getFuelStatus(flight, fuelAtStart);
+    divertPossible = RunwayIQ.canDivert(flight, currentFuel);
+  } else {
+    currentFuel = null;
+    currentFuelStatus = "N/A";
+    projectedFuelStatus = "N/A";
   }
 
-  score = 0;
-  score += weights.fuel * fuelUrgency;
-  score += weights.wait * waitMin;
-  score += landingBonus;
-  score += weights.holding * holdingRate;
-  score -= weights.slotSize * slotSize;
-  return score;
+  fuelScore = weights.fuel * fuelUrgency;
+  waitScore = weights.wait * waitMin;
+  holdingScore = weights.holding * holdingRate;
+  durationPenalty = weights.slotSize * slotSize;
+  wakePenalty = weights.wakeGap * wakeDelayMin;
+  totalScore = fuelScore + waitScore + landingBonus + holdingScore - durationPenalty - wakePenalty;
+  return {
+    safetyTier: tier.name,
+    safetyRank: tier.rank,
+    projectedFuelAtStart: fuelAtStart,
+    fuelMarginAtStartMin: fuelMargin,
+    currentFuelAtSim: currentFuel,
+    currentFuelStatus: currentFuelStatus,
+    projectedFuelStatus: projectedFuelStatus,
+    divertPossible: divertPossible,
+    fuelUrgencyMin: fuelUrgency,
+    fuelScore: fuelScore,
+    waitingAgeMin: waitMin,
+    waitScore: waitScore,
+    landingBonus: landingBonus,
+    holdingRateKgPerMin: holdingRate,
+    holdingScore: holdingScore,
+    durationMin: slotSize,
+    durationPenalty: durationPenalty,
+    wakeDelayMin: wakeDelayMin,
+    wakePenalty: wakePenalty,
+    totalScore: totalScore
+  };
+};
+
+RunwayIQ.getOrdinaryScore = function getOrdinaryScore(flight, simTimeSec, startSec) {
+  return RunwayIQ.getOrdinaryScoreBreakdown(flight, simTimeSec, startSec).totalScore;
 };
 
 RunwayIQ.compareCandidates = function compareCandidates(a, b) {
   if (a.tierRank !== b.tierRank) {
     return b.tierRank - a.tierRank;
+  }
+  var reserveLossDifference = (a.reserveLossCount || 0) - (b.reserveLossCount || 0);
+  if (reserveLossDifference !== 0) {
+    return reserveLossDifference;
   }
   if (a.score !== b.score) {
     return b.score - a.score;
@@ -90,13 +136,13 @@ RunwayIQ.compareCandidates = function compareCandidates(a, b) {
 };
 
 RunwayIQ.describePriority = function describePriority(flight, simTimeSec, startSec) {
-  var tier = RunwayIQ.getPriorityTier(flight, simTimeSec, startSec);
-  var score = RunwayIQ.getOrdinaryScore(flight, simTimeSec, startSec);
+  var breakdown = RunwayIQ.getOrdinaryScoreBreakdown(flight, simTimeSec, startSec);
   return {
     id: flight.id,
-    tierName: tier.name,
-    tierRank: tier.rank,
-    score: score,
+    tierName: breakdown.safetyTier,
+    tierRank: breakdown.safetyRank,
+    score: breakdown.totalScore,
+    breakdown: breakdown,
     requestTimeSec: flight.requestTimeSec
   };
 };

@@ -49,6 +49,72 @@ RunwayIQ.getBoardFuelThresholdText = function getBoardFuelThresholdText() {
   return "OK ≥" + thresholds.OK_MIN + " min; WATCH ≥" + thresholds.WATCH_MIN + " min and below OK (except at reserve); MIN FUEL at reserve or above reserve below " + thresholds.WATCH_MIN + "; MAYDAY FUEL below reserve. " + parts[0] + ", " + parts[1] + ", " + parts[2] + ", " + parts[3] + ".";
 };
 
+RunwayIQ.formatSlotClock = function formatSlotClock(seconds) {
+  return seconds % 60 === 0 ? RunwayIQ.secondsToHM(seconds) : RunwayIQ.secondsToClock(seconds);
+};
+
+RunwayIQ.describeBoardSlot = function describeBoardSlot(slot) {
+  if (slot === null) return null;
+  var view = RunwayIQ.cloneSlots([slot])[0];
+  view.startText = RunwayIQ.formatSlotClock(slot.startSec);
+  view.endText = RunwayIQ.formatSlotClock(slot.endSec);
+  return view;
+};
+
+RunwayIQ.getWorseFuelStatus = function getWorseFuelStatus(nowStatus, slotStatus) {
+  var statuses = ["OK", "WATCH", "MIN FUEL", "MAYDAY FUEL"];
+  return statuses.indexOf(slotStatus) > statuses.indexOf(nowStatus) ? slotStatus : nowStatus;
+};
+
+RunwayIQ.getBoardAlerts = function getBoardAlerts(now, flights, result) {
+  var alerts = [];
+  var slot;
+  var flight;
+  var nowStatus;
+  var slotStatus;
+  var status;
+  var i;
+  for (i = 0; i < result.schedule.length; i++) {
+    slot = result.schedule[i];
+    if (slot.endSec <= now) continue;
+    flight = RunwayIQ.findFlightById(flights, slot.id);
+    if (flight === null) continue;
+
+    if (flight.operation === "LAND") {
+      // Once movement starts, use the booked fuel instead of accruing queue burn.
+      nowStatus = RunwayIQ.getFuelStatus(flight, RunwayIQ.getFuelAtSimTime(flight, now < slot.startSec ? now : slot.startSec));
+      slotStatus = RunwayIQ.getFuelStatus(flight, RunwayIQ.getFuelAtSimTime(flight, slot.startSec));
+      status = RunwayIQ.getWorseFuelStatus(nowStatus, slotStatus);
+      if (status !== "OK") {
+        alerts.push({
+          alertId: "FUEL:" + flight.id,
+          type: status,
+          flightId: flight.id,
+          message: flight.id + " · " + status + (now < slot.startSec && status !== nowStatus ? " at slot" : "") +
+            (status === "MAYDAY FUEL" ? (RunwayIQ.canDivert(flight, RunwayIQ.getFuelAtSimTime(flight, now))
+              ? " · Alternate reachable with reserve" : " · Alternate cannot be reached with reserve") : "")
+        });
+      }
+    }
+    if (flight.emergencyType === "MAYDAY" || flight.emergencyType === "MEDICAL") {
+      alerts.push({
+        alertId: "EMERGENCY:" + flight.id,
+        type: flight.emergencyType,
+        flightId: flight.id,
+        message: flight.id + " · " + flight.emergencyType + " declared"
+      });
+    } else if (slot.details && slot.details.tier === "OVERWAIT_TAKEOFF") {
+      alerts.push({
+        alertId: "OVERWAIT:" + flight.id,
+        type: "OVERWAIT_TAKEOFF",
+        flightId: flight.id,
+        message: flight.id + " · takeoff wait priority"
+      });
+    }
+  }
+  return alerts;
+};
+
 RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, inputSlots, fixedScheduleResult) {
   var now = simTimeSec;
   var flights = inputFlights || RunwayIQ.BASELINE.flights;
@@ -62,10 +128,9 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
   var queueCount = 0;
   var waitTotal = 0;
   var maximumWait = 0;
-  var alertCount = 0;
+  var alerts;
   var pending;
   var flight;
-  var activeFlight;
   var entry;
   var fuelAtNow;
   var fuelAtStart;
@@ -96,23 +161,6 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
     }
   }
 
-  if (activeSlot !== null) {
-    activeFlight = RunwayIQ.findFlightById(flights, activeSlot.id);
-    if (activeFlight !== null) {
-      if (activeFlight.operation === "LAND") {
-        fuelAtNow = RunwayIQ.getFuelAtSimTime(activeFlight, now);
-        fuelAtStart = RunwayIQ.getFuelStatus(activeFlight, fuelAtNow);
-        if (fuelAtStart === "WATCH" || fuelAtStart === "MIN FUEL" || fuelAtStart === "MAYDAY FUEL") alertCount += 1;
-      }
-      if (activeSlot.details && (activeSlot.details.tier === "MAYDAY" || activeSlot.details.tier === "MEDICAL" ||
-          activeSlot.details.tier === "MAYDAY_FUEL" || activeSlot.details.tier === "OVERWAIT_TAKEOFF")) {
-        if (activeFlight.operation !== "LAND" || (fuelAtStart !== "WATCH" && fuelAtStart !== "MIN FUEL" && fuelAtStart !== "MAYDAY FUEL")) {
-          alertCount += 1;
-        }
-      }
-    }
-  }
-
   for (i = 0; i < allSlots.length; i++) {
     entry = allSlots[i];
     if (typeof entry.requestTimeSec !== "number" || entry.startSec <= now) continue;
@@ -135,12 +183,15 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
       requestTimeSec: flight.requestTimeSec,
       startSec: entry.startSec,
       endSec: entry.endSec,
+      startText: RunwayIQ.formatSlotClock(entry.startSec),
+      endText: RunwayIQ.formatSlotClock(entry.endSec),
       durationMin: entry.durationMin,
       rank: rank,
       score: entry.details ? entry.details.score : 0,
       waitMin: waitMin,
       tier: entry.details ? entry.details.tier : "NORMAL",
-      statusText: flight.operation === "LAND" ? RunwayIQ.getFuelStatus(flight, fuelAtNow) : "Ready"
+      statusText: "Ready",
+      badgeText: "Ready"
     };
     if (flight.operation === "LAND") {
       pending.fuelAtNow = fuelAtNow;
@@ -148,13 +199,11 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
       pending.fuelAtStart = fuelAtStart;
       pending.fuelStatusAtStart = RunwayIQ.getFuelStatus(flight, fuelAtStart);
       pending.reserveMin = RunwayIQ.getReserveMinutes(flight.wake);
-      if (pending.fuelStatus === "WATCH" || pending.fuelStatus === "MIN FUEL" || pending.fuelStatus === "MAYDAY FUEL" ||
-          pending.tier === "MAYDAY" || pending.tier === "MEDICAL" || pending.tier === "MAYDAY_FUEL" || pending.tier === "OVERWAIT_TAKEOFF") {
-        alertCount += 1;
-      }
-    } else if (pending.tier === "MAYDAY" || pending.tier === "MEDICAL" || pending.tier === "OVERWAIT_TAKEOFF") {
-      alertCount += 1;
+      pending.statusText = pending.fuelStatus;
+      pending.badgeText = RunwayIQ.getWorseFuelStatus(pending.fuelStatus, pending.fuelStatusAtStart);
     }
+    if (pending.tier === "MAYDAY" || pending.tier === "MEDICAL") pending.badgeText = pending.tier;
+    if (pending.tier === "OVERWAIT_TAKEOFF") pending.badgeText = "OVERWAIT TAKEOFF";
     queueCount += 1;
     waitTotal += waitMin;
     if (waitMin > maximumWait) maximumWait = waitMin;
@@ -162,19 +211,21 @@ RunwayIQ.createBoardState = function createBoardState(simTimeSec, inputFlights, 
     else departures.push(pending);
   }
 
+  alerts = RunwayIQ.getBoardAlerts(now, flights, result);
   state = {
     simTimeSec: now,
     clockText: RunwayIQ.secondsToClock(now),
-    activeSlot: activeSlot,
+    activeSlot: RunwayIQ.describeBoardSlot(activeSlot),
     runwayState: activeSlot === null ? "CLEAR" : "OCCUPIED",
     runwayCountdownSec: 0,
-    nextSlot: nextSlot,
+    nextSlot: RunwayIQ.describeBoardSlot(nextSlot),
     arrivals: arrivals,
     departures: departures,
     queueCount: queueCount,
     averageWaitMin: queueCount === 0 ? 0 : waitTotal / queueCount,
     maximumWaitMin: maximumWait,
-    alertCount: alertCount,
+    alerts: alerts,
+    alertCount: alerts.length,
     waitFormula: "Live wait = SIM time − request time, clamped at 0.",
     slotRangeText: RunwayIQ.getBoardSlotRangeText(),
     fuelThresholdText: RunwayIQ.getBoardFuelThresholdText()
