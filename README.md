@@ -22,7 +22,7 @@ RunwayIQ answers one question: **with one shared runway, who should go next, and
 | 2 | Responsive Flow Board driven by the engine | Done, committed |
 | 3 | Demo roles and session audit | Done, committed |
 | 4 | Flight actions, alerts, "Why this slot?", scenarios, strategy comparison, and redesigned board | Done, committed |
-| 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed |
+| 4.1 | Polish round: honest strategy comparison, plain-language explanations, alert triage, mobile tabs | Done, committed; **course-repo audit pending (item 0)** |
 
 ## Remaining work and how to do it
 
@@ -44,6 +44,39 @@ Each item lists the files to touch, the steps, and how to know it's done. Respec
 - [x] **Mobile:** tabbed operations tools, a dismissible toast, an "Overdue" chip, and a fuel-bar legend.
 
 **Known limit (honest result):** in **Fuel emergency (BA118)**, BA118 is still about 3 minutes below reserve at touchdown under every strategy. LH760 holds the runway until 14:00:48, and the Heavy → Medium wake gap pushes the earliest possible slot to 14:03. No ordering can avoid this. RunwayIQ's win in that scenario is protecting the *next* landing: AI203 lands at reserve instead of 6 minutes below it, which costs the overdue takeoff UK811 about 10 minutes.
+
+### 0. First: check the existing code against the course repos
+
+Do this before anything else. The Stage 4 and 4.1 code has **not** yet been checked against the lessons. Only code taught in these two repos is allowed:
+
+- HTML, CSS, and JavaScript DOM: [codinggita/CGXSwarrnim](https://github.com/codinggita/CGXSwarrnim) (`Semester-1/HTML_CSS_JS/`)
+- JavaScript lessons 00–07: [codinggita/CGxSU_Semester_1](https://github.com/codinggita/CGxSU_Semester_1) (`Semester_1/javascript_for_backend(sem_01)/sem_01/`)
+
+**How to do it**
+
+1. Open the lesson folders in both repos and keep them side by side with the code.
+2. Go through every file: `index.html`, `login.html`, `css/*.css`, `js/**/*.js`, and `engine/*.js`. For each tag, attribute, CSS property or selector, and JavaScript method or syntax, find the lesson that teaches it.
+3. Record the result in a new file, `docs/course-audit.md`, as a table with the columns: *feature · file:line · lesson link, or "not taught"*.
+4. For every "not taught" feature, replace it with something a lesson teaches, or remove it. Re-run all the tests in [Stage 1: run the terminal demo](#stage-1-run-the-terminal-demo) and check every role in the browser at 1280px and 390px.
+5. Add each lesson you relied on to [Relevant course references](#relevant-course-references).
+
+**Features to check first.** A code scan flagged these as possibly not taught:
+
+| Feature | Where | Taught alternative if no lesson covers it |
+|---|---|---|
+| CSS custom properties `var(--…)` | `css/styles.css` (~137 uses), `css/features.css` | Write the palette hex values directly, as Stage 0 did |
+| `clamp()` | `css/styles.css` | Fixed sizes plus a `@media` query |
+| `:focus-visible` | `css/*.css` | `:focus` |
+| CSS Grid (`grid-template-*`) | `css/*.css` | Already referenced (lesson 33). Confirm the exact properties used are in it, or use Flexbox |
+| `<details>` / `<summary>` disclosures | `index.html` | A plain section, or a button that toggles a class (taught in the DOM event lessons) |
+| ARIA tabs (`role="tab"`, `aria-selected`) and arrow-key `keydown` handling | `index.html`, `js/operations.js` | Plain buttons that show or hide sections with `classList` |
+| `role="progressbar"` | `index.html` | A styled `div` with a text value |
+| `Array.forEach` | `js/operations.js` (2) | A `for` loop |
+| `Number.toFixed` | `js/operations.js` (4) | Only if taught. Otherwise round with `Math.round(x * 10) / 10` |
+
+Already fine: no arrow functions, `let`/`const`, template literals, timers, `Date`, browser storage, classes, modules, or libraries.
+
+**Done when:** `docs/course-audit.md` lists every feature with a lesson link, nothing is marked "not taught", and all tests and browser checks pass.
 
 ### 1. Next: re-check the strategy story in Rush hour
 
