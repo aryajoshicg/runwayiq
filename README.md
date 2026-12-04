@@ -78,7 +78,7 @@ These are listed under "What is intentionally not included" below. Change `docs/
 1. Open the project folder: `/home/pal/Workspace/hack/runwayiq`
 2. Open `index.html` in a browser with JavaScript enabled.
 3. Choose a role in the **Demo access** panel. The demo uses no passwords.
-4. Open `login.html` for the **Demo mode · not secure** explanation and its link back to the sign-in screen.
+4. Open `login.html` for the demo sign-in explanation and its link back to the sign-in screen.
 
 No build step is required.
 
@@ -129,7 +129,7 @@ cat engine/{config,utils,traffic}.js js/auth/roles.js tests/{assert,stage6.test}
 ## What is included
 
 - **Flow Board (`index.html`)**: Opens on a full-page sign-in screen (Pilot, ATCO or Admin; a pilot picks their flight and the demo login fills in), then shows the responsive arrival queue, runway sequence, departure queue, summary values, role-specific panels, clock controls, and ATCO/Admin interactions.
-- **Demo Sign In (`login.html`)**: Information page labeled **Demo mode · not secure** that lists the demo accounts and links to the sign-in screen on `index.html`.
+- **Demo Sign In (`login.html`)**: Information page that lists the demo accounts and links to the sign-in screen on `index.html`.
 - **Shared CSS (`css/styles.css`)**: Stage 0 sign-in styling and board-scoped responsive styling for the board and role panels.
 
 ## What is intentionally not included
