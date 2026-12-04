@@ -28,6 +28,12 @@ RunwayIQ answers one question: **with one shared runway, who should go next, and
 
 Each item lists the files to touch, the steps, and how to know it's done. Respect the project rules in [`docs/decisions.md`](docs/decisions.md). Record any new decision there.
 
+> **Course-only rule (applies to every item below).** Write code only with what the course repositories teach, listed under [Relevant course references](#relevant-course-references):
+> - [codinggita/CGXSwarrnim](https://github.com/codinggita/CGXSwarrnim) for HTML, CSS, and the JavaScript DOM.
+> - [codinggita/CGxSU_Semester_1](https://github.com/codinggita/CGxSU_Semester_1) for JavaScript lessons 00–07.
+>
+> Before using a tag, CSS property, or JavaScript feature, find the lesson that teaches it and add that lesson's link to the references list. If no lesson covers it, don't use it. Find a taught alternative or leave the feature out. No libraries, frameworks, test tools, or code copied from other repos.
+
 ### Done in Stage 4.1
 
 - [x] **Strategy comparison is honest and meaningful.** Scheduler bugs fixed: the score now accounts for wake gaps and slot length, and readiness follows the projected runway timeline. An overdue takeoff can no longer take a slot that would push a landing below reserve. The table shows fuel margin, landings below reserve, priority wait, and runway clearance time. "Best" badges appear only where strategies differ, and the verdict line is generated from the numbers.
@@ -94,7 +100,7 @@ The `export` permission exists but is not used.
 The engine has Node tests, but the UI has none.
 
 1. Add `tests/ui-checklist.md`: a manual checklist covering each role at 1280px and 390px, every form, every scenario, keyboard-only use, and no console errors.
-2. Optional, outside the course scope: a Playwright script. Keep it out of the main project folder if dependencies aren't allowed.
+2. Run it by hand before each commit. Automated browser tools such as Playwright are outside the course-only rule, so don't add them.
 
 ### 8. Accessibility pass
 
